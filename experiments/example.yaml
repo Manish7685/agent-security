@@ -1,0 +1,5 @@
+# Minimal valid configuration. Later milestones extend the schema (agents, suites, defenses).
+schema_version: 1
+name: example
+seed: 20261201
+output_dir: results

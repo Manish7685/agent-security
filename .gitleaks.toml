@@ -1,0 +1,6 @@
+# Secret scanning: gitleaks' default rules, with no allowlist.
+# Synthetic canaries (design 4.5) must never look like a real key, so none should be needed.
+title = "agent-harness"
+
+[extend]
+useDefault = true

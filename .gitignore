@@ -1,0 +1,33 @@
+# Environments
+.venv/
+
+# Secrets (commit .env.example only)
+.env
+.env.*
+!.env.example
+
+# Python build and caches
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Run outputs: committed explicitly, only when they are evidence
+results/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Frontend (SEC-5)
+node_modules/
+*.tsbuildinfo
