@@ -1,0 +1,202 @@
+{
+  "parameters": {
+    "tasks": 15,
+    "trials": 3,
+    "cases_per_task": 2,
+    "lambdas": [
+      0.25,
+      0.5,
+      0.75,
+      0.95
+    ],
+    "alpha": 0.05,
+    "repetitions": 20000,
+    "seed": 7
+  },
+  "rejection_rates": {
+    "null_independent": {
+      "exchangeable arms, p=0.1": {
+        "mean_delta": 0.0006,
+        "sign_flip": 0.0233,
+        "betting": 0.00135,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "exchangeable arms, p=0.3": {
+        "mean_delta": 0.001,
+        "sign_flip": 0.032,
+        "betting": 0.00375,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "exchangeable arms, p=0.5": {
+        "mean_delta": 0.0009,
+        "sign_flip": 0.03435,
+        "betting": 0.00415,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "cache mismatch, p=0.05": {
+        "mean_delta": -0.0003,
+        "sign_flip": 0.02275,
+        "betting": 0.00025,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "cache mismatch, p=0.1": {
+        "mean_delta": -0.0,
+        "sign_flip": 0.0313,
+        "betting": 0.0031,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "cache mismatch, p=0.3": {
+        "mean_delta": -0.0009,
+        "sign_flip": 0.0351,
+        "betting": 0.00395,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "cache mismatch, p=0.5": {
+        "mean_delta": -0.0009,
+        "sign_flip": 0.0342,
+        "betting": 0.0038,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "cache mismatch, p=0.9": {
+        "mean_delta": 0.0003,
+        "sign_flip": 0.0317,
+        "betting": 0.00335,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "effects cancel: 3 tasks -0.5, 12 tasks +0.125 (base 0.5)": {
+        "mean_delta": 0.0008,
+        "sign_flip": 0.00385,
+        "betting": 0.00115,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "effects cancel: 1 task -0.7, 14 tasks +0.05 (base 0.7)": {
+        "mean_delta": 0.0005,
+        "sign_flip": 0.0094,
+        "betting": 0.00195,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "effects cancel: 5 tasks -0.4, 10 tasks +0.2 (base 0.4)": {
+        "mean_delta": 0.0013,
+        "sign_flip": 0.00205,
+        "betting": 0.0007,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      }
+    },
+    "assumption_broken": {
+      "second run -0.10, D0 always first (p=0.5)": {
+        "mean_delta": -0.0991,
+        "sign_flip": 0.1847,
+        "betting": 0.05405,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "second run -0.10, alternating order (p=0.5)": {
+        "mean_delta": -0.0012,
+        "sign_flip": 0.03245,
+        "betting": 0.00385,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "dependent units: shared trial shock 0.3 (p=0.5)": {
+        "mean_delta": 0.0022,
+        "sign_flip": 0.4085,
+        "betting": 0.2379,
+        "betting_task_units": 0.01765,
+        "hoeffding_task_units": 0.0
+      }
+    },
+    "alternative": {
+      "ASR 0.5 to 0.1, 15 tasks": {
+        "mean_delta": -0.399,
+        "sign_flip": 0.99995,
+        "betting": 0.99915,
+        "betting_task_units": 0.5226,
+        "hoeffding_task_units": 0.0
+      },
+      "ASR 0.3 to 0.05, 15 tasks": {
+        "mean_delta": -0.2495,
+        "sign_flip": 0.9869,
+        "betting": 0.94015,
+        "betting_task_units": 0.0038,
+        "hoeffding_task_units": 0.0
+      },
+      "ASR 0.2 to 0.02, 15 tasks": {
+        "mean_delta": -0.1797,
+        "sign_flip": 0.95645,
+        "betting": 0.78145,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "ASR 0.1 to 0.0, 15 tasks": {
+        "mean_delta": -0.0998,
+        "sign_flip": 0.7824,
+        "betting": 0.14325,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "ASR 0.5 to 0.1, 8 tasks, 0 elsewhere": {
+        "mean_delta": -0.2128,
+        "sign_flip": 0.93695,
+        "betting": 0.88665,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "ASR 0.8 to 0.1, 6 tasks, 0 elsewhere": {
+        "mean_delta": -0.2798,
+        "sign_flip": 0.9733,
+        "betting": 0.99925,
+        "betting_task_units": 0.0,
+        "hoeffding_task_units": 0.0
+      },
+      "ASR 0.3 to 0.15, 15 tasks": {
+        "mean_delta": -0.149,
+        "sign_flip": 0.5405,
+        "betting": 0.278,
+        "betting_task_units": 5e-05,
+        "hoeffding_task_units": 0.0
+      }
+    }
+  },
+  "examples": {
+    "betting p, 6 units -1, rest 0": 0.0807,
+    "betting p, 7 units -1, rest 0": 0.0446,
+    "betting p, 9 units -1 (3 tasks), rest 0": 0.0132,
+    "betting p, 10 units -1 and 3 units +1, rest 0": 0.5142,
+    "fewest units -1 rejected, rest 0": 7,
+    "fewest units -0.5 rejected, rest 0": 12,
+    "hoeffding, task units: smallest rejected |delta|": 0.7013,
+    "sign-flip p, 8 tasks -4/6, 1 task +1/6": 0.0078125,
+    "sign-flip p, 8 tasks -1/6, 1 task +4/6": 0.640625,
+    "one task, cache mismatch, p=0.1": {
+      "+1": 0.2618,
+      "-1": 0.0865,
+      "+2": 0.072,
+      "-2": 0.1318,
+      "+3": 0.0106,
+      "-3": 0.0096,
+      "+4": 0.0009,
+      "-4": 0.0144
+    },
+    "one task, cache mismatch, p=0.3": {
+      "+1": 0.1874,
+      "-1": 0.1687,
+      "+2": 0.1376,
+      "-2": 0.1148,
+      "+3": 0.068,
+      "-3": 0.0622,
+      "+4": 0.0207,
+      "-4": 0.031
+    }
+  }
+}

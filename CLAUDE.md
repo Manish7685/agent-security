@@ -14,6 +14,7 @@ doc). Status lives in the workspace `EXECUTION_TRACKER.md`, one level up (untrac
 | One test | `python -m uv run pytest tests/test_config.py::test_unknown_key_is_rejected` |
 | Smoke only | `python -m uv run pytest -m smoke` |
 | Pre-commit | `python -m uv run pre-commit run --all-files` |
+| Recheck design simulation (about 1 min) | `python -m uv run python -m simulations.primary_test --check` |
 | Build | `python -m uv build` |
 | CLI | `python -m uv run agent-harness info` |
 | Eval | none yet (SEC-4) |

@@ -1,6 +1,4 @@
 # Run once: `python -m uv run pre-commit install`. Everything: `python -m uv run pre-commit run --all-files`.
-# The design document keeps its own formatting.
-exclude: ^docs/design/
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
