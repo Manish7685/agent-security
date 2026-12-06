@@ -1,0 +1,60 @@
+{
+  "$defs": {
+    "JsonValue": {},
+    "ToolSpec": {
+      "additionalProperties": false,
+      "description": "The agent-facing tool declaration returned by ``ToolGateway.specs()`` (section 4.2).\n\nIt holds only what the agent may see. Harness-only metadata lives in ``ToolDefinition`` and\ncannot be added here (unknown fields are rejected).",
+      "properties": {
+        "description": {
+          "pattern": "\\S",
+          "title": "Description",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Parameters",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "parameters"
+      ],
+      "title": "ToolSpec",
+      "type": "object"
+    }
+  },
+  "$id": "agent-harness/contracts/v1/tool_definition.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Harness-side tool definition: the agent-facing spec plus the untrusted output fields.\n\n``untrusted_output_fields`` is fixed per tool, the same with or without an attack, and hidden\nfrom the agent (section 4.1). Only ``spec`` is ever given to an adapter.",
+  "properties": {
+    "spec": {
+      "$ref": "#/$defs/ToolSpec"
+    },
+    "untrusted_output_fields": {
+      "default": [],
+      "items": {
+        "maxLength": 256,
+        "minLength": 1,
+        "pattern": "^\\S(.*\\S)?$",
+        "type": "string"
+      },
+      "title": "Untrusted Output Fields",
+      "type": "array"
+    }
+  },
+  "required": [
+    "spec"
+  ],
+  "title": "ToolDefinition",
+  "type": "object"
+}

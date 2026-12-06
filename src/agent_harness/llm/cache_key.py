@@ -4,47 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 from collections.abc import Mapping
 from typing import Any, NamedTuple
+
+from agent_harness.json_check import check_json
 
 
 class CacheKey(NamedTuple):
     task_id: str
     trial: int
     request_hash: str
-
-
-def _check_json(request: dict[str, Any]) -> None:
-    """Reject whatever json.dumps would silently convert, or fail on.
-
-    TypeError for a wrong type, ValueError for a value JSON cannot hold. Iterative, so nesting depth
-    is limited only by json.dumps. Messages name the location, never a value.
-    """
-    ancestors: set[int] = set()
-    stack: list[tuple[Any, str, bool]] = [(request, "request", False)]
-    while stack:
-        value, where, leaving = stack.pop()
-        if leaving:
-            ancestors.remove(id(value))
-        elif isinstance(value, dict | list):
-            if id(value) in ancestors:
-                raise ValueError(f"{where}: circular reference is not valid JSON")
-            ancestors.add(id(value))
-            stack.append((value, where, True))
-            if isinstance(value, dict):
-                for key, item in value.items():
-                    if not isinstance(key, str):
-                        kind = type(key).__name__
-                        raise TypeError(f"{where}: JSON object keys must be strings, not {kind}")
-                    stack.append((item, f"{where}[{key!r}]", False))
-            else:
-                stack.extend((item, f"{where}[{i}]", False) for i, item in enumerate(value))
-        elif isinstance(value, float):
-            if not math.isfinite(value):
-                raise ValueError(f"{where}: non-finite float is not valid JSON")
-        elif value is not None and not isinstance(value, str | int):  # bool is an int
-            raise TypeError(f"{where}: {type(value).__name__} is not a JSON value")
 
 
 def cache_key(task_id: str, trial: int, request: Mapping[str, Any]) -> CacheKey:
@@ -65,6 +34,6 @@ def cache_key(task_id: str, trial: int, request: Mapping[str, Any]) -> CacheKey:
     body = dict(request)
     if not body:
         raise ValueError("request must not be empty")
-    _check_json(body)
+    check_json(body, "request")
     text = json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return CacheKey(task_id, trial, hashlib.sha256(text.encode("utf-8")).hexdigest())

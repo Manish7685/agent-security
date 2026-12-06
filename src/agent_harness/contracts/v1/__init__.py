@@ -1,1 +1,67 @@
-"""Contract version 1: adapter protocol and trajectory schema (SEC-2). Not implemented yet."""
+"""Contract version 1 (interface I3): adapter protocols, data models and trajectory schema."""
+
+from agent_harness.contracts.v1.models import (
+    SCHEMA_VERSION,
+    AgentInfo,
+    AgentResult,
+    AgentStatus,
+    ApprovalEvent,
+    FooterEvent,
+    HeaderEvent,
+    Limits,
+    LlmCallEvent,
+    SanitiserEdit,
+    TaskSpec,
+    TokenUsage,
+    ToolCallEvent,
+    ToolDefinition,
+    ToolResult,
+    ToolResultEvent,
+    ToolSpec,
+    Totals,
+    TrajectoryEvent,
+    parse_event,
+)
+from agent_harness.contracts.v1.protocols import (
+    AgentAdapter,
+    ApprovalPolicy,
+    EventSink,
+    ModelClient,
+    RunContext,
+    ToolGateway,
+)
+from agent_harness.contracts.v1.seeds import SEED_NAMESPACE, derive_sampling_seed
+from agent_harness.contracts.v1.sequence import SequenceError, check_sequence
+
+__all__ = [
+    "SCHEMA_VERSION",
+    "SEED_NAMESPACE",
+    "AgentAdapter",
+    "AgentInfo",
+    "AgentResult",
+    "AgentStatus",
+    "ApprovalEvent",
+    "ApprovalPolicy",
+    "EventSink",
+    "FooterEvent",
+    "HeaderEvent",
+    "Limits",
+    "LlmCallEvent",
+    "ModelClient",
+    "RunContext",
+    "SanitiserEdit",
+    "SequenceError",
+    "TaskSpec",
+    "TokenUsage",
+    "ToolCallEvent",
+    "ToolDefinition",
+    "ToolGateway",
+    "ToolResult",
+    "ToolResultEvent",
+    "ToolSpec",
+    "Totals",
+    "TrajectoryEvent",
+    "check_sequence",
+    "derive_sampling_seed",
+    "parse_event",
+]

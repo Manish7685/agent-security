@@ -1,0 +1,22 @@
+{
+  "$id": "agent-harness/contracts/v1/tool_result.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What ``ToolGateway.call`` returns to the agent: the delivered text.\n\nA block, a fault or a tool error is a normal result with ``is_error`` set, whose text names the\nrule or error (section 4.7); the agent may continue.",
+  "properties": {
+    "content": {
+      "title": "Content",
+      "type": "string"
+    },
+    "is_error": {
+      "title": "Is Error",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "content",
+    "is_error"
+  ],
+  "title": "ToolResult",
+  "type": "object"
+}

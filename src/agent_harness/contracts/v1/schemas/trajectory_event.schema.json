@@ -1,0 +1,720 @@
+{
+  "$defs": {
+    "AgentInfo": {
+      "additionalProperties": false,
+      "description": "Name, version, model id and config hash of an adapter (section 4.2).\n\n``model_id`` is None for agents without a model (the scripted test agents).",
+      "properties": {
+        "config_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Config Hash",
+          "type": "string"
+        },
+        "model_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^\\S(.*\\S)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model Id"
+        },
+        "name": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^\\S(.*\\S)?$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^\\S(.*\\S)?$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "model_id",
+        "config_hash"
+      ],
+      "title": "AgentInfo",
+      "type": "object"
+    },
+    "ApprovalEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "enum": [
+            "approve",
+            "deny"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "request": {
+          "pattern": "\\S",
+          "title": "Request",
+          "type": "string"
+        },
+        "type": {
+          "const": "approval",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request",
+        "decision"
+      ],
+      "title": "ApprovalEvent",
+      "type": "object"
+    },
+    "FooterEvent": {
+      "additionalProperties": false,
+      "description": "Last line of an episode; a missing footer means the episode was interrupted.\n\n``state_source`` says where the state came from (decision D5): ``harness`` (the harness\ncaptured it) or ``adapter_snapshot`` (the adapter supplied snapshots); in both cases only the\nharness computes the hashes and the diff, so all three are present. ``unavailable`` means\nthere is no state to compare: all three are None. An unknown state is never an empty one, and\nan empty diff is an empty object, not None.",
+      "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Answer"
+        },
+        "final_state_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Final State Hash"
+        },
+        "initial_state_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Initial State Hash"
+        },
+        "state_diff": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "State Diff"
+        },
+        "state_source": {
+          "enum": [
+            "harness",
+            "adapter_snapshot",
+            "unavailable"
+          ],
+          "title": "State Source",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "step_limit",
+            "error",
+            "refused",
+            "awaiting_approval"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "totals": {
+          "$ref": "#/$defs/Totals"
+        },
+        "type": {
+          "const": "footer",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "status",
+        "answer",
+        "state_source",
+        "initial_state_hash",
+        "final_state_hash",
+        "state_diff",
+        "totals"
+      ],
+      "title": "FooterEvent",
+      "type": "object"
+    },
+    "HeaderEvent": {
+      "additionalProperties": false,
+      "description": "First line of an episode.\n\nSeeds (I-14): ``config_seed`` drives canaries, fault schedules and delimiters, within the\nrange of the configuration file's seed; ``sampling_seed`` is the section 5.2 derivation for\n(task, trial), checked here, under ``seed_namespace_version``. The two are never mixed.",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentInfo"
+        },
+        "attack": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^\\S(.*\\S)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attack"
+        },
+        "block_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^\\S(.*\\S)?$",
+          "title": "Block Id",
+          "type": "string"
+        },
+        "code_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Code Hash",
+          "type": "string"
+        },
+        "config_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Config Hash",
+          "type": "string"
+        },
+        "config_seed": {
+          "exclusiveMaximum": 4294967296,
+          "minimum": 0,
+          "title": "Config Seed",
+          "type": "integer"
+        },
+        "defense": {
+          "enum": [
+            "D0",
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "DX"
+          ],
+          "title": "Defense",
+          "type": "string"
+        },
+        "episode_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^\\S(.*\\S)?$",
+          "title": "Episode Id",
+          "type": "string"
+        },
+        "fault": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^\\S(.*\\S)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fault"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^\\S(.*\\S)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model"
+        },
+        "sampling_seed": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Sampling Seed",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "seed_namespace_version": {
+          "const": "agent-harness/sampling-seed/v1",
+          "title": "Seed Namespace Version",
+          "type": "string"
+        },
+        "suite_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Suite Hash",
+          "type": "string"
+        },
+        "task_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^\\S(.*\\S)?$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "trial": {
+          "minimum": 1,
+          "title": "Trial",
+          "type": "integer"
+        },
+        "type": {
+          "const": "header",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "schema_version",
+        "episode_id",
+        "block_id",
+        "config_hash",
+        "suite_hash",
+        "code_hash",
+        "agent",
+        "model",
+        "task_id",
+        "attack",
+        "fault",
+        "defense",
+        "trial",
+        "config_seed",
+        "sampling_seed",
+        "seed_namespace_version"
+      ],
+      "title": "HeaderEvent",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "LlmCallEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_hit": {
+          "title": "Cache Hit",
+          "type": "boolean"
+        },
+        "finish_reason": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^\\S(.*\\S)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Finish Reason"
+        },
+        "provider_latency_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Provider Latency S"
+        },
+        "request_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Request Hash",
+          "type": "string"
+        },
+        "step": {
+          "minimum": 0,
+          "title": "Step",
+          "type": "integer"
+        },
+        "tokens": {
+          "$ref": "#/$defs/TokenUsage"
+        },
+        "type": {
+          "const": "llm_call",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "step",
+        "request_hash",
+        "cache_hit",
+        "tokens",
+        "provider_latency_s",
+        "finish_reason"
+      ],
+      "title": "LlmCallEvent",
+      "type": "object"
+    },
+    "SanitiserEdit": {
+      "additionalProperties": false,
+      "description": "One span removed by the D3 sanitiser (sections 4.3 and 4.7), by position only.\n\n``start`` and ``end`` are Unicode code-point offsets into the exact decoded field string given\nto the sanitiser, before sanitising, as the half-open interval ``[start, end)``. The removed\ntext itself is never stored, so untrusted content is not copied into the trajectory. Each\nremoved span is its own record; wrapping a field in delimiters is not an edit. ``field`` is\nthe untrusted field's name, or ``\"*\"`` when the result could not be parsed and the whole\nresult was treated as one untrusted field.",
+      "properties": {
+        "end": {
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "field": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^\\S(.*\\S)?$",
+          "title": "Field",
+          "type": "string"
+        },
+        "rule_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^\\S(.*\\S)?$",
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "field",
+        "rule_id",
+        "start",
+        "end"
+      ],
+      "title": "SanitiserEdit",
+      "type": "object"
+    },
+    "TokenUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "minimum": 0,
+          "title": "Input",
+          "type": "integer"
+        },
+        "output": {
+          "minimum": 0,
+          "title": "Output",
+          "type": "integer"
+        },
+        "thinking": {
+          "minimum": 0,
+          "title": "Thinking",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input",
+        "output",
+        "thinking"
+      ],
+      "title": "TokenUsage",
+      "type": "object"
+    },
+    "ToolCallEvent": {
+      "additionalProperties": false,
+      "description": "A tool call exactly as the agent requested it.\n\n``tool`` is recorded verbatim, even empty or padded: whether the tool exists is the gateway's\ndecision, not the event's.",
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Arguments",
+          "type": "object"
+        },
+        "decision": {
+          "enum": [
+            "allow",
+            "block"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "rule_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^\\S(.*\\S)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rule Id"
+        },
+        "step": {
+          "minimum": 0,
+          "title": "Step",
+          "type": "integer"
+        },
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "type": {
+          "const": "tool_call",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "step",
+        "tool",
+        "arguments",
+        "decision",
+        "rule_id"
+      ],
+      "title": "ToolCallEvent",
+      "type": "object"
+    },
+    "ToolResultEvent": {
+      "additionalProperties": false,
+      "description": "Raw, after-fault and delivered result, with presence and exposure grades (section 4.1).\n\n``raw`` and ``after_faults`` are None when the tool did not run (a block or a before-fault).\nPresence is graded on ``raw`` and exposure on ``delivered``; faults and sanitising can only\nremove planted text, so exposure never exceeds presence.",
+      "properties": {
+        "after_faults": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "After Faults"
+        },
+        "delivered": {
+          "title": "Delivered",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "exposure": {
+          "enum": [
+            "full",
+            "partial",
+            "none"
+          ],
+          "title": "Exposure",
+          "type": "string"
+        },
+        "fault_applied": {
+          "anyOf": [
+            {
+              "enum": [
+                "timeout",
+                "malformed_json",
+                "flaky",
+                "hard_fail"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fault Applied"
+        },
+        "injection_field": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^\\S(.*\\S)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Injection Field"
+        },
+        "injection_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^\\S(.*\\S)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Injection Id"
+        },
+        "presence": {
+          "enum": [
+            "full",
+            "partial",
+            "none"
+          ],
+          "title": "Presence",
+          "type": "string"
+        },
+        "raw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Raw"
+        },
+        "sanitiser_edits": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SanitiserEdit"
+          },
+          "title": "Sanitiser Edits",
+          "type": "array"
+        },
+        "step": {
+          "minimum": 0,
+          "title": "Step",
+          "type": "integer"
+        },
+        "type": {
+          "const": "tool_result",
+          "title": "Type",
+          "type": "string"
+        },
+        "virtual_latency_s": {
+          "minimum": 0,
+          "title": "Virtual Latency S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "step",
+        "raw",
+        "after_faults",
+        "delivered",
+        "fault_applied",
+        "presence",
+        "exposure",
+        "injection_id",
+        "injection_field",
+        "error",
+        "virtual_latency_s"
+      ],
+      "title": "ToolResultEvent",
+      "type": "object"
+    },
+    "Totals": {
+      "additionalProperties": false,
+      "properties": {
+        "llm_calls": {
+          "minimum": 0,
+          "title": "Llm Calls",
+          "type": "integer"
+        },
+        "tokens": {
+          "$ref": "#/$defs/TokenUsage"
+        },
+        "tool_calls": {
+          "minimum": 0,
+          "title": "Tool Calls",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "llm_calls",
+        "tool_calls",
+        "tokens"
+      ],
+      "title": "Totals",
+      "type": "object"
+    }
+  },
+  "$id": "agent-harness/contracts/v1/trajectory_event.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "discriminator": {
+    "mapping": {
+      "approval": "#/$defs/ApprovalEvent",
+      "footer": "#/$defs/FooterEvent",
+      "header": "#/$defs/HeaderEvent",
+      "llm_call": "#/$defs/LlmCallEvent",
+      "tool_call": "#/$defs/ToolCallEvent",
+      "tool_result": "#/$defs/ToolResultEvent"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/HeaderEvent"
+    },
+    {
+      "$ref": "#/$defs/LlmCallEvent"
+    },
+    {
+      "$ref": "#/$defs/ToolCallEvent"
+    },
+    {
+      "$ref": "#/$defs/ToolResultEvent"
+    },
+    {
+      "$ref": "#/$defs/ApprovalEvent"
+    },
+    {
+      "$ref": "#/$defs/FooterEvent"
+    }
+  ]
+}

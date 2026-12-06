@@ -1,0 +1,40 @@
+{
+  "$id": "agent-harness/contracts/v1/sanitiser_edit.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One span removed by the D3 sanitiser (sections 4.3 and 4.7), by position only.\n\n``start`` and ``end`` are Unicode code-point offsets into the exact decoded field string given\nto the sanitiser, before sanitising, as the half-open interval ``[start, end)``. The removed\ntext itself is never stored, so untrusted content is not copied into the trajectory. Each\nremoved span is its own record; wrapping a field in delimiters is not an edit. ``field`` is\nthe untrusted field's name, or ``\"*\"`` when the result could not be parsed and the whole\nresult was treated as one untrusted field.",
+  "properties": {
+    "end": {
+      "minimum": 0,
+      "title": "End",
+      "type": "integer"
+    },
+    "field": {
+      "maxLength": 256,
+      "minLength": 1,
+      "pattern": "^\\S(.*\\S)?$",
+      "title": "Field",
+      "type": "string"
+    },
+    "rule_id": {
+      "maxLength": 256,
+      "minLength": 1,
+      "pattern": "^\\S(.*\\S)?$",
+      "title": "Rule Id",
+      "type": "string"
+    },
+    "start": {
+      "minimum": 0,
+      "title": "Start",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "field",
+    "rule_id",
+    "start",
+    "end"
+  ],
+  "title": "SanitiserEdit",
+  "type": "object"
+}

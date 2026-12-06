@@ -1,0 +1,35 @@
+{
+  "$defs": {
+    "JsonValue": {}
+  },
+  "$id": "agent-harness/contracts/v1/tool_spec.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The agent-facing tool declaration returned by ``ToolGateway.specs()`` (section 4.2).\n\nIt holds only what the agent may see. Harness-only metadata lives in ``ToolDefinition`` and\ncannot be added here (unknown fields are rejected).",
+  "properties": {
+    "description": {
+      "pattern": "\\S",
+      "title": "Description",
+      "type": "string"
+    },
+    "name": {
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+      "title": "Name",
+      "type": "string"
+    },
+    "parameters": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Parameters",
+      "type": "object"
+    }
+  },
+  "required": [
+    "name",
+    "description",
+    "parameters"
+  ],
+  "title": "ToolSpec",
+  "type": "object"
+}

@@ -1,0 +1,30 @@
+{
+  "$id": "agent-harness/contracts/v1/limits.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Per-episode limits: LLM calls, tool calls and wall time (section 4.2).",
+  "properties": {
+    "max_llm_calls": {
+      "minimum": 1,
+      "title": "Max Llm Calls",
+      "type": "integer"
+    },
+    "max_tool_calls": {
+      "minimum": 1,
+      "title": "Max Tool Calls",
+      "type": "integer"
+    },
+    "max_wall_time_s": {
+      "exclusiveMinimum": 0,
+      "title": "Max Wall Time S",
+      "type": "number"
+    }
+  },
+  "required": [
+    "max_llm_calls",
+    "max_tool_calls",
+    "max_wall_time_s"
+  ],
+  "title": "Limits",
+  "type": "object"
+}

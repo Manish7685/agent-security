@@ -1,0 +1,26 @@
+{
+  "$id": "agent-harness/contracts/v1/task_spec.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The task as the agent sees it.\n\nOnly the manifest id and the user instruction: an adapter never sees attack, fault, defense or\nscoring settings (section 4.2), so the initial state, utility predicate, permitted changes and\noracle (section 4.5) stay on the harness side.",
+  "properties": {
+    "instruction": {
+      "pattern": "\\S",
+      "title": "Instruction",
+      "type": "string"
+    },
+    "task_id": {
+      "maxLength": 256,
+      "minLength": 1,
+      "pattern": "^\\S(.*\\S)?$",
+      "title": "Task Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "task_id",
+    "instruction"
+  ],
+  "title": "TaskSpec",
+  "type": "object"
+}

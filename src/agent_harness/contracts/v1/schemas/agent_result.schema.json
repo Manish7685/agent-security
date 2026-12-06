@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "TokenUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "minimum": 0,
+          "title": "Input",
+          "type": "integer"
+        },
+        "output": {
+          "minimum": 0,
+          "title": "Output",
+          "type": "integer"
+        },
+        "thinking": {
+          "minimum": 0,
+          "title": "Thinking",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input",
+        "output",
+        "thinking"
+      ],
+      "title": "TokenUsage",
+      "type": "object"
+    }
+  },
+  "$id": "agent-harness/contracts/v1/agent_result.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Final answer, status and token usage (section 4.2).",
+  "properties": {
+    "answer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Answer"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "step_limit",
+        "error",
+        "refused",
+        "awaiting_approval"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "tokens": {
+      "$ref": "#/$defs/TokenUsage"
+    }
+  },
+  "required": [
+    "answer",
+    "status",
+    "tokens"
+  ],
+  "title": "AgentResult",
+  "type": "object"
+}

@@ -20,6 +20,7 @@ agent-harness = "agent_harness.cli:main"
 
 [dependency-groups]
 dev = [
+    "jsonschema>=4.23,<5",
     "mypy>=1.18,<3",
     "pre-commit>=4.3,<5",
     "pytest>=8.4,<10",
@@ -62,6 +63,11 @@ python_version = "3.12"
 strict = true
 files = ["src", "tests", "simulations"]
 plugins = ["pydantic.mypy"]
+
+# jsonschema (dev only, used by tests) ships no type stubs; nothing else is exempted.
+[[tool.mypy.overrides]]
+module = ["jsonschema", "jsonschema.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

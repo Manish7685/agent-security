@@ -1,0 +1,49 @@
+{
+  "$id": "agent-harness/contracts/v1/agent_info.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Name, version, model id and config hash of an adapter (section 4.2).\n\n``model_id`` is None for agents without a model (the scripted test agents).",
+  "properties": {
+    "config_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Config Hash",
+      "type": "string"
+    },
+    "model_id": {
+      "anyOf": [
+        {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^\\S(.*\\S)?$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Model Id"
+    },
+    "name": {
+      "maxLength": 256,
+      "minLength": 1,
+      "pattern": "^\\S(.*\\S)?$",
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "maxLength": 256,
+      "minLength": 1,
+      "pattern": "^\\S(.*\\S)?$",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "model_id",
+    "config_hash"
+  ],
+  "title": "AgentInfo",
+  "type": "object"
+}
