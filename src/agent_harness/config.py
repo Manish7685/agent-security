@@ -71,22 +71,30 @@ class _UniqueKeyLoader(yaml.SafeLoader):
         return super().construct_mapping(node, deep=deep)
 
 
-def load_config(path: Path) -> HarnessConfig:
-    """Read, parse and validate a configuration file."""
+def read_yaml(path: Path) -> Any:
+    """Read and parse a YAML file strictly (duplicate keys are an error)."""
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ConfigError(f"cannot read {path}: {exc}") from exc
     try:
-        data = yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506 - subclass of SafeLoader
+        return yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506 - subclass of SafeLoader
     except yaml.YAMLError as exc:
         raise ConfigError(f"invalid YAML in {path}: {exc}") from exc
+
+
+def validation_details(exc: ValidationError) -> str:
+    """Error locations and messages only: never echo input (it could hold a pasted secret)."""
+    return "; ".join(
+        f"{'.'.join(map(str, e['loc'])) or '(root)'}: {e['msg']}"
+        for e in exc.errors(include_input=False, include_url=False)
+    )
+
+
+def load_config(path: Path) -> HarnessConfig:
+    """Read, parse and validate a configuration file."""
+    data = read_yaml(path)
     try:
         return HarnessConfig.model_validate(data)
     except ValidationError as exc:
-        # include_input=False: never echo file contents back (they could hold a pasted secret).
-        details = "; ".join(
-            f"{'.'.join(map(str, e['loc'])) or '(root)'}: {e['msg']}"
-            for e in exc.errors(include_input=False, include_url=False)
-        )
-        raise ConfigError(f"invalid config {path}: {details}") from None
+        raise ConfigError(f"invalid config {path}: {validation_details(exc)}") from None

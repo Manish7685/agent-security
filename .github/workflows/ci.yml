@@ -68,6 +68,14 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/wheel-env" dist/*.whl
           if [ -d "$RUNNER_TEMP/wheel-env/Scripts" ]; then b=Scripts; else b=bin; fi
           "$RUNNER_TEMP/wheel-env/$b/agent-harness" info
+      - name: The wheel install has the same code_hash as the checkout (design 4.10, D3)
+        shell: bash
+        run: |
+          if [ -d "$RUNNER_TEMP/wheel-env/Scripts" ]; then b=Scripts; else b=bin; fi
+          checkout="$(uv run --locked python -m agent_harness.runner.identity)"
+          wheel="$(cd "$RUNNER_TEMP" && "$RUNNER_TEMP/wheel-env/$b/python" -m agent_harness.runner.identity)"
+          echo "checkout $checkout"; echo "wheel    $wheel"
+          test "$checkout" = "$wheel"
       - name: pip install -e . works without uv
         shell: bash
         run: |

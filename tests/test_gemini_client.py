@@ -80,11 +80,14 @@ SLEPT: list[float] = []
 
 
 def make(tmp_path: Path, transport: FakeTransport, *, pair: str | None = None, **caps: int) -> Any:
+    values = {"daily_cap": 20, "attempt_cap": 100, "retry_cap": 10} | caps
     led = QuotaLedger(
         tmp_path / "ledger.json",
         model="gemini-test",
         clock=lambda: NOW,
-        **({"daily_cap": 20, "attempt_cap": 100, "retry_cap": 10} | caps),
+        daily_cap=values["daily_cap"],
+        attempt_cap=values["attempt_cap"],
+        retry_cap=values["retry_cap"],
     )
     if pair is not None:
         led.start_pair(pair, 3, 1, rpm=10)

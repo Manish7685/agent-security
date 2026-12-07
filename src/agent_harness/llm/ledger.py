@@ -12,8 +12,10 @@ midnight Pacific time"). On top of SQL's design it adds what section 7.4 require
   attempts outside a pair are refused while it is active. ``finish_pair`` releases it. A pair's use
   is counted from its recorded attempts, so after a crash the reservation stays and its use is
   exact; it is released only by ``finish_pair`` once reconciled.
-* **Global bounds.** Attempts are capped by ``attempt_cap`` (for example 3,111 or the second
-  model's 200) and retries by ``retry_cap`` (334 or 40), over the whole ledger.
+* **Budgets.** One file per model holds every attempt, so the day's cap counts them all; each
+  attempt is tagged with its budget (for example ``main`` for the 3,111, or a development
+  budget), and ``attempt_cap`` and ``retry_cap`` (3,111 and 334, or 200 and 40) count only the
+  attempts of the ledger's own budget (A12).
 * **Stops.** A provider daily 429 blocks until the next Pacific midnight; a billing signal blocks
   forever (only a person can clear it, by editing the file).
 * **Tokens.** Each attempt's provider-reported token total is stored when known, so tokens per
@@ -81,6 +83,7 @@ class QuotaLedger:
         daily_cap: int,
         attempt_cap: int,
         retry_cap: int,
+        budget: str = "main",
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         if min(daily_cap, attempt_cap, retry_cap) < 0:
@@ -90,6 +93,7 @@ class QuotaLedger:
         self.daily_cap = daily_cap
         self.attempt_cap = attempt_cap
         self.retry_cap = retry_cap
+        self.budget = budget
         self._clock = clock or (lambda: datetime.now(UTC))
         self._attempts: list[dict[str, Any]] = []
         self._pairs: dict[str, dict[str, Any]] = {}
@@ -117,13 +121,17 @@ class QuotaLedger:
         today = quota_day(self._now())
         return sum(1 for a in self._attempts if quota_day(datetime.fromisoformat(a["at"])) == today)
 
+    def _mine(self) -> list[dict[str, Any]]:
+        return [a for a in self._attempts if a["budget"] == self.budget]
+
     @property
     def attempts_total(self) -> int:
-        return len(self._attempts)
+        """Attempts of this ledger's budget (the day's cap counts every budget)."""
+        return len(self._mine())
 
     @property
     def retries_total(self) -> int:
-        return sum(1 for a in self._attempts if a["retry"])
+        return sum(1 for a in self._mine() if a["retry"])
 
     @property
     def tokens_today(self) -> int:
@@ -229,7 +237,13 @@ class QuotaLedger:
         if self.attempts_total >= self.attempt_cap:
             raise QuotaExhausted(f"attempt ceiling of {self.attempt_cap} reached")
         self._attempts.append(
-            {"at": self._now().isoformat(), "retry": retry, "pair": pair_id, "tokens": None}
+            {
+                "at": self._now().isoformat(),
+                "budget": self.budget,
+                "retry": retry,
+                "pair": pair_id,
+                "tokens": None,
+            }
         )
         self._save()
         return len(self._attempts) - 1

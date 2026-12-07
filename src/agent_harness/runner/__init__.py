@@ -5,8 +5,8 @@ hooks, and presence/exposure grading (step 4, amendment A5); agent T tasks as da
 ``runner.tasks`` (step 5, amendment A6); allowlists, argument rules and the suite manifest
 (``runner.policy``, ``runner.suite``; step 6, A7); the episode driver (``runner.episode``; step 7,
 A8); the Docker sandbox, agent C's backend and tasks, and the freeze log (``runner.sandbox``,
-``runner.coding_tasks``; step 8, A9). The runner loop itself (config hash, trials, resume) comes at
-step 11.
+``runner.coding_tasks``; step 8, A9); the runner (``runner.run``, ``runner.identity``: run
+configuration, run hash, plan, resume, dry run; step 11, A12).
 """
 
 from agent_harness.runner.backend import BackendResult, EnvBackend, ToolBackend

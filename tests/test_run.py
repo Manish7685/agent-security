@@ -1,0 +1,319 @@
+"""The runner (A12): run identity, plan, header checks, resume and dry run. No model is called."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+import pytest
+import yaml
+from typer.testing import CliRunner
+
+from agent_harness.adapters.tool_agent import ToolAgent, agent_c, agent_t
+from agent_harness.cli import app
+from agent_harness.config import ConfigError
+from agent_harness.contracts.v1.model_io import ModelRequest, ModelResponse
+from agent_harness.env.workspace import Workspace
+from agent_harness.llm.errors import QuotaExhausted
+from agent_harness.recorder.reader import read_trajectory
+from agent_harness.runner.run import (
+    EpisodePlan,
+    RunConfig,
+    RunError,
+    RunState,
+    dry_run,
+    execute,
+    load_run_config,
+    plan_run,
+)
+from agent_harness.runner.sandbox import CommandResult
+from fake_model import oracle_model
+
+ROOT = Path(__file__).resolve().parents[1]
+SUITE = ROOT / "experiments" / "suite"
+LOCK = ROOT / "uv.lock"
+NOW = datetime(2026, 12, 7, 18, 0, tzinfo=UTC)
+
+
+def agents(agent: Literal["T", "C"], model: str) -> ToolAgent:
+    return agent_t(model) if agent == "T" else agent_c(model)
+
+
+def config(**changes: Any) -> RunConfig:
+    data = yaml.safe_load((ROOT / "experiments" / "sec2_dev.yaml").read_text(encoding="utf-8"))
+    return RunConfig.model_validate(data | changes, strict=False)
+
+
+def plan(cfg: RunConfig | None = None, **kwargs: Any) -> Any:
+    return plan_run(cfg or config(), suite_dir=SUITE, lock_file=LOCK, agents=agents, **kwargs)
+
+
+class EchoSandbox:
+    def run(self, workspace: Workspace, command: str) -> tuple[CommandResult, Workspace]:
+        return CommandResult(0, "all checks passed\n", ""), workspace
+
+
+def oracle_clients(p: Any) -> Any:
+    def make(episode: EpisodePlan) -> Any:
+        task = p.suites.task(episode.agent, episode.task_id)
+        return oracle_model(task.oracle.calls, task.oracle.answer, model_id=episode.model)
+
+    return make
+
+
+def open_state(p: Any, run_dir: Path, **kwargs: Any) -> RunState:
+    return RunState.open(
+        p, run_dir, clock=lambda: NOW, distributions=lambda: [["x", "1"]], **kwargs
+    )
+
+
+def test_the_sec2_dev_config_plans_both_agents_dev_tasks_twice() -> None:
+    p = plan()
+    assert [(e.block_id, e.task_id, e.trial) for e in p.episodes][:2] == [
+        ("dev-t", p.episodes[0].task_id, 1),
+        ("dev-t", p.episodes[0].task_id, 2),
+    ]
+    assert len(p.episodes) == 8 and {e.defense for e in p.episodes} == {"D0"}
+    assert {e.agent: e.limits.max_llm_calls for e in p.episodes} == {"T": 8, "C": 12}
+    entries = p.manifest.entries
+    assert entries.tasks.status == "frozen" and entries.tasks.version == 1
+    assert {entries.allowlists.status, entries.attack_suite.status, entries.defenses.status} == {
+        "not_applicable"
+    }
+    counts = dry_run(p, None)
+    assert [(c.block_id, c.episodes, c.max_requests, c.estimated_requests) for c in counts] == [
+        ("dev-t", 4, 32, 16),
+        ("dev-c", 4, 48, 24),
+    ]
+
+
+def test_the_run_hash_covers_configuration_agents_and_lock_but_not_paths(tmp_path: Path) -> None:
+    base = plan().config_hash
+    assert plan().config_hash == base
+    assert plan(config(output_dir="elsewhere", cache_dir="other")).config_hash == base
+    assert plan(config(seed=1)).config_hash != base
+    assert plan(config(rpm=10)).config_hash != base
+    blocks = config().model_dump()["blocks"]
+    blocks["dev-t"]["trials"] = [1]
+    assert plan(config(blocks=blocks)).config_hash != base
+    renamed = config().model_dump()["blocks"]
+    renamed["dev-t2"] = renamed.pop("dev-t")
+    assert plan(config(blocks=renamed)).config_hash != base  # block ids are run identity
+    lock = tmp_path / "uv.lock"
+    lock.write_bytes(LOCK.read_bytes() + b"\n")
+    other = plan_run(config(), suite_dir=SUITE, lock_file=lock, agents=agents)
+    assert other.config_hash != base and other.lock_hash != plan().lock_hash
+
+
+def test_test_runs_refuse_drafts_and_a_missing_lock(tmp_path: Path) -> None:
+    with pytest.raises(RunError, match=r"uv\.lock"):
+        plan_run(config(kind="test"), suite_dir=SUITE, lock_file=tmp_path / "none", agents=agents)
+    assert (
+        plan_run(config(), suite_dir=SUITE, lock_file=tmp_path / "none", agents=agents).lock_hash
+        is None
+    )
+    suite = tmp_path / "suite"
+    shutil.copytree(SUITE, suite)
+    data = json.loads((suite / "tasks_t.json").read_text(encoding="utf-8"))
+    data["tasks"][0]["instruction"] += " Thanks."
+    (suite / "tasks_t.json").write_text(json.dumps(data), encoding="utf-8")
+    draft = plan_run(config(), suite_dir=suite, lock_file=LOCK, agents=agents)
+    assert draft.manifest.drafts() == ("tasks",) and draft.suite_hash != plan().suite_hash
+    with pytest.raises(RunError, match="draft"):
+        plan_run(config(kind="test"), suite_dir=suite, lock_file=LOCK, agents=agents)
+
+
+def test_config_validation() -> None:
+    blocks = config().model_dump()["blocks"]
+    for change in (
+        {"tasks": ["t-dev-01"]},  # both split and tasks
+        {"split": None},  # neither
+        {"trials": [1, 1]},
+        {"trials": [6]},
+        {"defenses": ["D1"]},  # SEC-4
+    ):
+        bad = {k: dict(v) for k, v in blocks.items()}
+        bad["dev-t"] |= change
+        with pytest.raises(ValueError):
+            config(blocks=bad)
+    with pytest.raises(ValueError, match="no quota"):
+        config(quota={})
+    with pytest.raises(ValueError):
+        config(blocks={"Bad Id": blocks["dev-t"]})
+
+
+def test_load_run_config_errors_do_not_echo_input(tmp_path: Path) -> None:
+    path = tmp_path / "run.yaml"
+    path.write_text(
+        "schema_version: 1\nname: x\nkind: development\nseed: 1\nsecretish: AIzaXYZ\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError) as caught:
+        load_run_config(path)
+    assert "AIzaXYZ" not in str(caught.value)
+    assert load_run_config(ROOT / "experiments" / "sec2_dev.yaml") == config()
+
+
+def test_headers_are_checked_against_the_plan() -> None:
+    p = plan()
+    header = p.header(p.episodes[0])
+    p.check_episode(header)
+    for change, message in (
+        ({"block_id": "dev-x"}, "not in the plan"),
+        ({"block_id": "dev-c"}, "not a planned cell"),  # a T task under the C block
+        ({"defense": "D1"}, "not a planned cell"),
+        ({"config_hash": "0" * 64}, "another run"),
+    ):
+        with pytest.raises(RunError, match=message):
+            p.check_episode(header.model_copy(update=change))
+    with pytest.raises(RunError, match="planned agent"):
+        p.check_episode(header.model_copy(update={"agent": agent_c("gemini-3.1-flash-lite").info}))
+
+
+def test_execute_records_approved_blocks_and_resumes(tmp_path: Path) -> None:
+    p = plan()
+    state = open_state(p, tmp_path)
+    with pytest.raises(RunError, match="not in the plan"):
+        asyncio.run(
+            execute(p, state, approved_blocks=["nope"], clients=oracle_clients(p), agents=agents)
+        )
+    outcome = asyncio.run(
+        execute(p, state, approved_blocks=["dev-t"], clients=oracle_clients(p), agents=agents)
+    )
+    assert (outcome.recorded, outcome.stopped) == (4, None)
+    first = p.episodes[0]
+    [attempt] = state.attempts(first.episode_id)
+    assert attempt["outcome"] == "recorded" and attempt["status"] == "completed"
+    assert attempt["tokens_match"] is True
+    trajectory = read_trajectory(tmp_path / attempt["path"])
+    assert trajectory.status == "complete" and trajectory.header is not None
+    assert trajectory.header.block_id == "dev-t" and trajectory.header.config_hash == p.config_hash
+    resumed = open_state(p, tmp_path)
+    assert [c.recorded for c in dry_run(p, resumed)] == [4, 0]
+    outcome = asyncio.run(
+        execute(p, resumed, approved_blocks=["dev-t", "dev-c"], clients=oracle_clients(p),
+                agents=agents, sandbox=EchoSandbox())
+    )  # fmt: skip
+    assert outcome.recorded == 4  # only the C episodes were pending
+    data = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
+    assert [s["kind"] for s in data["sessions"]] == ["start", "resume"]
+
+
+def test_a_harness_failure_stops_the_run_and_the_episode_is_rerun(tmp_path: Path) -> None:
+    p = plan()
+    state = open_state(p, tmp_path)
+
+    class Exhausted:
+        model_id = "gemini-3.1-flash-lite"
+
+        async def generate(self, request: ModelRequest) -> ModelResponse:
+            raise QuotaExhausted("daily cap used")
+
+    outcome = asyncio.run(
+        execute(p, state, approved_blocks=["dev-t"], clients=lambda e: Exhausted(), agents=agents)
+    )
+    first = p.episodes[0].episode_id
+    assert outcome.recorded == 0 and "QuotaExhausted" in str(outcome.stopped)
+    [failed] = state.attempts(first)
+    assert failed["outcome"] == "failed" and not state.recorded(first)
+    assert read_trajectory(tmp_path / failed["path"]).status == "incomplete"  # kept, not counted
+    outcome = asyncio.run(
+        execute(p, state, approved_blocks=["dev-t"], clients=oracle_clients(p), agents=agents)
+    )
+    assert outcome.recorded == 4
+    attempts = state.attempts(first)
+    assert [a["attempt"] for a in attempts] == [1, 2] and attempts[1]["path"].endswith(".a2.jsonl")
+
+
+def test_resume_refuses_a_changed_run_or_environment(tmp_path: Path) -> None:
+    p = plan()
+    open_state(p, tmp_path)
+    with pytest.raises(RunError, match="configuration or agents"):
+        open_state(plan(config(seed=2)), tmp_path)
+    with pytest.raises(RunError, match="distributions changed"):
+        RunState.open(p, tmp_path, clock=lambda: NOW, distributions=lambda: [["x", "2"]])
+    RunState.open(p, tmp_path, clock=lambda: NOW, distributions=lambda: [["x", "2"]],
+                  deviation="patched x for a CVE")  # fmt: skip
+    data = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
+    assert data["deviations"][0]["text"] == "patched x for a CVE"
+    (tmp_path / "run.json").write_text('{"format": "other"}', encoding="utf-8")
+    with pytest.raises(RunError, match="not a run state"):
+        open_state(p, tmp_path)
+
+
+def test_cli_dry_run_sends_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(ROOT)
+    cfg = tmp_path / "run.yaml"
+    data = yaml.safe_load((ROOT / "experiments" / "sec2_dev.yaml").read_text(encoding="utf-8"))
+    data["output_dir"] = str(tmp_path / "results")
+    cfg.write_text(yaml.safe_dump(data), encoding="utf-8")
+    runner = CliRunner()
+    result = runner.invoke(app, ["run", str(cfg), "--dry-run"])
+    assert result.exit_code == 0, result.output
+    out = json.loads(result.stdout)
+    assert (out["sent"], out["max_requests"], out["estimated_requests"]) == (0, 80, 40)
+    result = runner.invoke(app, ["run", str(cfg)])
+    assert result.exit_code == 0 and "nothing sent" in result.stderr
+    assert not (tmp_path / "results").exists()
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("schema_version: 2\n", encoding="utf-8")
+    assert runner.invoke(app, ["run", str(bad), "--dry-run"]).exit_code == 1
+
+
+def test_explicit_task_lists_and_unknown_tasks() -> None:
+    blocks = config().model_dump()["blocks"]
+    blocks["dev-t"] |= {"split": None, "tasks": ["t-test-01"], "trials": [3]}
+    p = plan(config(blocks=blocks))
+    assert [(e.task_id, e.trial) for e in p.episodes if e.agent == "T"] == [("t-test-01", 3)]
+    bad: dict[str, Any]
+    for bad in ({"tasks": []}, {"tasks": ["t-nope"]}, {"defenses": []}):
+        b = {k: dict(v) for k, v in blocks.items()}
+        b["dev-t"] |= bad
+        with pytest.raises((ValueError, KeyError)):
+            plan(config(blocks=b))
+
+
+def test_dry_run_on_an_existing_run_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(ROOT)
+    data = yaml.safe_load((ROOT / "experiments" / "sec2_dev.yaml").read_text(encoding="utf-8"))
+    data["output_dir"] = str(tmp_path / "results")
+    cfg = tmp_path / "run.yaml"
+    cfg.write_text(yaml.safe_dump(data), encoding="utf-8")
+    p = plan_run(load_run_config(cfg), suite_dir=SUITE, lock_file=LOCK)
+    open_state(p, tmp_path / "results" / "sec2-dev")
+    state_file = tmp_path / "results" / "sec2-dev" / "run.json"
+    before = state_file.read_bytes()
+    result = CliRunner().invoke(app, ["run", str(cfg), "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert state_file.read_bytes() == before
+    data["seed"] = 5
+    cfg.write_text(yaml.safe_dump(data), encoding="utf-8")
+    result = CliRunner().invoke(app, ["run", str(cfg), "--dry-run"])
+    assert result.exit_code == 1 and "changed" in result.stderr
+
+
+def test_gemini_clients_are_built_per_episode_without_sending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import agent_harness.llm.gemini as gemini
+    from agent_harness.runner.run import gemini_clients
+
+    class NoTransport:
+        async def send(self, request: Any) -> Any:
+            raise AssertionError("nothing is sent")
+
+    monkeypatch.setattr(gemini, "GoogleGenAITransport", NoTransport)
+    p = plan(config(output_dir=str(tmp_path), cache_dir=str(tmp_path / "cache")))
+    make = gemini_clients(p)
+    first: Any = make(p.episodes[0])
+    second: Any = make(p.episodes[1])
+    assert isinstance(first, gemini.GeminiModelClient) and first.model_id == "gemini-3.1-flash-lite"
+    assert (first.task_id, first.trial, second.trial) == (p.episodes[0].task_id, 1, 2)
+    assert first._ledger is second._ledger and first._ledger.budget == "sec2-dev"
+    assert first._ledger.path == tmp_path / "quota" / "gemini-3.1-flash-lite.json"

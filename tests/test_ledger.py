@@ -26,7 +26,14 @@ MORNING = datetime(2026, 12, 7, 18, 0, tzinfo=UTC)
 
 def ledger(tmp_path: Path, clock: Clock, **caps: int) -> QuotaLedger:
     values = {"daily_cap": 20, "attempt_cap": 3111, "retry_cap": 334} | caps
-    return QuotaLedger(tmp_path / "ledger.json", model="m", clock=clock, **values)
+    return QuotaLedger(
+        tmp_path / "ledger.json",
+        model="m",
+        clock=clock,
+        daily_cap=values["daily_cap"],
+        attempt_cap=values["attempt_cap"],
+        retry_cap=values["retry_cap"],
+    )
 
 
 def test_quota_day_follows_pacific_time_and_dst() -> None:
@@ -42,7 +49,7 @@ def test_attempts_are_recorded_before_sending_and_persist(tmp_path: Path) -> Non
     i = led.begin_attempt(retry=False, pair_id=None)
     data = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))
     assert data["attempts"] == [
-        {"at": MORNING.isoformat(), "retry": False, "pair": None, "tokens": None}
+        {"at": MORNING.isoformat(), "budget": "main", "retry": False, "pair": None, "tokens": None}
     ]
     led.set_tokens(i, 3200)
     again = ledger(tmp_path, clock)
@@ -154,3 +161,26 @@ def test_file_of_another_model_or_format_is_refused(tmp_path: Path) -> None:
         naive.begin_attempt(retry=False, pair_id=None)
     with pytest.raises(ValueError):
         ledger(tmp_path / "t", Clock(MORNING)).set_tokens(0, -1)
+
+
+def test_budgets_share_the_day_but_not_the_ceilings(tmp_path: Path) -> None:
+    clock = Clock(MORNING)
+    main = ledger(tmp_path, clock, daily_cap=3, attempt_cap=2, retry_cap=0)
+    main.begin_attempt(retry=False, pair_id=None)
+    dev = QuotaLedger(
+        tmp_path / "ledger.json",
+        model="m",
+        daily_cap=3,
+        attempt_cap=1,
+        retry_cap=0,
+        budget="sec2-dev",
+        clock=clock,
+    )
+    dev.begin_attempt(retry=False, pair_id=None)
+    with pytest.raises(QuotaExhausted, match="ceiling of 1"):
+        dev.begin_attempt(retry=False, pair_id=None)
+    again = ledger(tmp_path, clock, daily_cap=3, attempt_cap=2, retry_cap=0)
+    assert (again.used_today, again.attempts_total) == (2, 1)
+    again.begin_attempt(retry=False, pair_id=None)
+    with pytest.raises(QuotaExhausted, match="daily cap"):
+        again.begin_attempt(retry=False, pair_id=None)

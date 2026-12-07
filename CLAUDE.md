@@ -17,6 +17,7 @@ doc). Status lives in the workspace `EXECUTION_TRACKER.md`, one level up (untrac
 | Recheck design simulation (about 1 min) | `python -m uv run python -m simulations.primary_test --check` |
 | Build | `python -m uv build` |
 | CLI | `python -m uv run agent-harness info` |
+| Plan a run (sends nothing) | `python -m uv run agent-harness run experiments/sec2_dev.yaml --dry-run` |
 | Eval | none yet (SEC-4) |
 
 ## Rules specific to this repo
