@@ -670,7 +670,9 @@ def flaky(monkeypatch: pytest.MonkeyPatch) -> Iterator[Install]:
             real_fsync = os.fsync
 
             def fsync(fd: int) -> None:
-                if opened and opened[-1].armed:
+                # Only the trajectory file's own descriptor: on POSIX the parent directory is
+                # also fsynced (before the header), and that call must not be the one failing.
+                if opened and opened[-1].armed and fd == opened[-1].fileno():
                     raise OSError(errno.EIO, "synthetic fsync failure")
                 real_fsync(fd)
 
