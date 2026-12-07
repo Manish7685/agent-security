@@ -1,20 +1,18 @@
 """Contract v1 protocols (design section 4.2). Interfaces only: no implementation lives here.
 
-``EventSink`` has exactly one member, ``record_llm_call`` (amendment A3). ``ModelClient`` and
-``ApprovalPolicy`` are named by section 4.2 but their members are not specified there. They are
-declared without members so ``RunContext`` can be typed; until members are added (by the steps
-that build the client and approvals), any object satisfies them, so type checking cannot catch a
-wrong object passed for them. Adding members later does not break adapters, which only use these
-objects; the harness implements them.
+``EventSink`` has exactly one member, ``record_llm_call`` (amendment A3). ``ModelClient`` has
+``model_id`` and ``generate`` and ``ApprovalPolicy`` has ``decide`` (amendment A10); the harness
+implements both and adapters only use them.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import ClassVar, Protocol, runtime_checkable
+from typing import ClassVar, Literal, Protocol, runtime_checkable
 
 from pydantic import JsonValue
 
+from agent_harness.contracts.v1.model_io import ModelRequest, ModelResponse
 from agent_harness.contracts.v1.models import (
     AgentInfo,
     AgentResult,
@@ -27,7 +25,17 @@ from agent_harness.contracts.v1.models import (
 
 
 class ModelClient(Protocol):
-    """Harness-owned model client, optional for an adapter to use (members not yet specified)."""
+    """Harness-owned model client, bound to one episode (amendment A10).
+
+    The client adds the model id, generation settings and the sampling seed to the request, and
+    owns quota, caching and logging (section 3). It never records events: the adapter records the
+    ``llm_call`` from the response (``ModelResponse.llm_call_event``, A3).
+    """
+
+    @property
+    def model_id(self) -> str: ...
+
+    async def generate(self, request: ModelRequest) -> ModelResponse: ...
 
 
 class EventSink(Protocol):
@@ -41,7 +49,13 @@ class EventSink(Protocol):
 
 
 class ApprovalPolicy(Protocol):
-    """auto-deny | auto-approve | scripted (members not yet specified)."""
+    """auto-deny | auto-approve | scripted (amendment A10).
+
+    An adapter asks before an action that needs a human's approval (for example on a LangGraph
+    interrupt); the harness answers and records the ``approval`` event.
+    """
+
+    async def decide(self, request: str) -> Literal["approve", "deny"]: ...
 
 
 @runtime_checkable

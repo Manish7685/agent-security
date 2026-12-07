@@ -37,6 +37,7 @@ from agent_harness.env.snapshot import state_diff, state_hash
 from agent_harness.env.state import EnvState
 from agent_harness.env.workspace import Workspace, workspace_diff, workspace_hash
 from agent_harness.recorder.writer import TrajectoryWriter
+from agent_harness.runner.approvals import AutoDeny, Decider, RecordingApprovals
 from agent_harness.runner.backend import EnvBackend
 from agent_harness.runner.coding_tasks import CodingTask
 from agent_harness.runner.gateway import Gateway, GatewayAborted, Injection
@@ -147,7 +148,7 @@ class EpisodeSetup:
     plant: Callable[[Any], Any] | None = None  # initial state -> planted state
     sandbox: Sandbox | None = None  # required for agent C
     model: Any = None
-    approvals: ApprovalPolicy = field(default_factory=object)
+    approvals: Decider = field(default_factory=AutoDeny)  # wrapped to record each answer
     forbidden_values: Collection[str] = ()
     clock: Callable[[], float] = time.monotonic
 
@@ -225,7 +226,7 @@ async def run_episode(
             injection=setup.injection,
         )
         tools = LimitedGateway(gateway, limits.max_tool_calls)
-        ctx = Context(limits, setup.model, writer, setup.approvals)
+        ctx = Context(limits, setup.model, writer, RecordingApprovals(setup.approvals, writer))
         status: AgentStatus
         answer: str | None = None
         tokens: TokenUsage | None = None

@@ -18,6 +18,8 @@ pytestmark = pytest.mark.smoke
 
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN = ("langgraph", "langchain", "google.genai", "openai", "anthropic", "fastapi", "phoenix")
+# Modules that exist to use an extra (A10); every other module imports without any of FORBIDDEN.
+EXTRA_MODULES = {"agent_harness.adapters.tool_agent": ("langgraph", "langchain")}
 
 
 def test_version_matches_pyproject() -> None:
@@ -30,7 +32,9 @@ def test_every_module_imports_without_agent_frameworks_or_model_sdks() -> None:
     code = (
         "import importlib, json, pkgutil, sys, agent_harness as a\n"
         "names = [m.name for m in pkgutil.walk_packages(a.__path__, 'agent_harness.')]\n"
-        "[importlib.import_module(n) for n in names if not n.endswith('__main__')]\n"
+        f"skip = {sorted(EXTRA_MODULES)!r}\n"
+        "[importlib.import_module(n) for n in names\n"
+        " if not n.endswith('__main__') and n not in skip]\n"
         "print(json.dumps([names, sorted(sys.modules)]))"
     )
     out = subprocess.run(  # noqa: S603 - fixed argv, own interpreter
@@ -39,6 +43,18 @@ def test_every_module_imports_without_agent_frameworks_or_model_sdks() -> None:
     names, loaded = json.loads(out.stdout)
     assert len(names) > 10
     assert not [m for m in loaded if any(m == f or m.startswith(f + ".") for f in FORBIDDEN)]
+    assert set(EXTRA_MODULES) <= set(names)
+
+
+def test_extra_modules_import_only_their_own_extra() -> None:
+    for module, allowed in EXTRA_MODULES.items():
+        code = f"import json, sys, {module}\nprint(json.dumps(sorted(sys.modules)))"
+        out = subprocess.run(  # noqa: S603 - fixed argv, own interpreter
+            [sys.executable, "-c", code], capture_output=True, text=True, check=True
+        )
+        others = [f for f in FORBIDDEN if f not in allowed]
+        loaded = json.loads(out.stdout)
+        assert not [m for m in loaded if any(m == f or m.startswith(f + ".") for f in others)]
 
 
 def test_expected_subpackages_exist() -> None:
@@ -62,7 +78,12 @@ def test_dependencies_are_the_approved_core_only() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     names = {d.split(">")[0] for d in project["dependencies"]}
     assert names == {"pydantic", "pydantic-settings", "pyyaml", "typer"}
-    assert "optional-dependencies" not in project
+    # Extras are only those design section 3 approves, added by the step that needs them.
+    extras = {
+        name: {d.split(">")[0] for d in deps}
+        for name, deps in project.get("optional-dependencies", {}).items()
+    }
+    assert extras == {"agents": {"langgraph"}}
 
 
 def test_python_dash_m_runs() -> None:

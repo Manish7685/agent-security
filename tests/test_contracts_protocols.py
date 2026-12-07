@@ -6,7 +6,7 @@ import asyncio
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 import pytest
 from pydantic import JsonValue
@@ -41,6 +41,11 @@ class ListSink:
         self.events.append(event)
 
 
+class DenyAll:
+    async def decide(self, request: str) -> Literal["approve", "deny"]:
+        return "deny"
+
+
 class EchoGateway:
     def specs(self) -> Sequence[ToolSpec]:
         return [SPEC]
@@ -56,7 +61,7 @@ class Context:
     )
     model: None = None  # read-only protocol members accept a narrower type
     events: EventSink = field(default_factory=ListSink)
-    approvals: ApprovalPolicy = field(default_factory=object)
+    approvals: ApprovalPolicy = field(default_factory=lambda: DenyAll())
 
 
 class EchoAdapter:

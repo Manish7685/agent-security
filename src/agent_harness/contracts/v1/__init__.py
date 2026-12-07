@@ -1,5 +1,13 @@
 """Contract version 1 (interface I3): adapter protocols, data models and trajectory schema."""
 
+from agent_harness.contracts.v1.model_io import (
+    CallPart,
+    ModelRequest,
+    ModelResponse,
+    ResultPart,
+    TextPart,
+    Turn,
+)
 from agent_harness.contracts.v1.models import (
     SCHEMA_VERSION,
     AgentInfo,
@@ -42,16 +50,21 @@ __all__ = [
     "AgentStatus",
     "ApprovalEvent",
     "ApprovalPolicy",
+    "CallPart",
     "EventSink",
     "FooterEvent",
     "HeaderEvent",
     "Limits",
     "LlmCallEvent",
     "ModelClient",
+    "ModelRequest",
+    "ModelResponse",
+    "ResultPart",
     "RunContext",
     "SanitiserEdit",
     "SequenceError",
     "TaskSpec",
+    "TextPart",
     "TokenUsage",
     "ToolCallEvent",
     "ToolDefinition",
@@ -61,6 +74,7 @@ __all__ = [
     "ToolSpec",
     "Totals",
     "TrajectoryEvent",
+    "Turn",
     "check_sequence",
     "derive_sampling_seed",
     "parse_event",

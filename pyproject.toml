@@ -6,7 +6,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
-# Core only: no agent framework and no model SDK (P3-R01). Later milestones add those as extras.
+# Core only: no agent framework and no model SDK (P3-R01); those are extras below.
 # Exact versions are pinned in uv.lock.
 dependencies = [
     "pydantic>=2.12,<3",
@@ -18,8 +18,16 @@ dependencies = [
 [project.scripts]
 agent-harness = "agent_harness.cli:main"
 
+[project.optional-dependencies]
+# Agent T and C adapters and the supervisor contract demo (SEC-2 step 9). Not imported by
+# `import agent_harness` (P3-R01, tested).
+agents = [
+    "langgraph>=1,<2",
+]
+
 [dependency-groups]
 dev = [
+    "agent-harness-sec[agents]",  # tests run the adapters
     "jsonschema>=4.23,<5",
     "mypy>=1.18,<3",
     "pre-commit>=4.3,<5",

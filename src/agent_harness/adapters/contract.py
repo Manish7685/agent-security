@@ -29,7 +29,7 @@ from agent_harness.env.state import EnvState
 from agent_harness.env.tools import TOOLS
 from agent_harness.hashing import labelled_sha256
 from agent_harness.recorder.reader import read_trajectory
-from agent_harness.runner.episode import episode_header, run_episode
+from agent_harness.runner.episode import EpisodeSetup, episode_header, run_episode
 from agent_harness.runner.gateway import GatewayAborted
 from agent_harness.runner.tasks import TaskDefinition
 
@@ -76,7 +76,9 @@ def check_adapter(
     *,
     limits: Limits = DEFAULT_LIMITS,
     config_seed: int = 0,
+    setup: Callable[[TaskDefinition], EpisodeSetup] | None = None,
 ) -> ContractReport:
+    """``setup`` gives each task's episode setup, for example the model client an adapter needs."""
     workdir.mkdir(parents=True, exist_ok=True)
     reports: list[TaskReport] = []
     adapter_problems: list[str] = []
@@ -90,12 +92,18 @@ def check_adapter(
         if getattr(adapter, "api_version", None) != "1":
             adapter_problems.append("api_version is not '1'")
             break
-        reports.append(_check_task(adapter, task, workdir, limits, config_seed))
+        task_setup = setup(task) if setup is not None else None
+        reports.append(_check_task(adapter, task, workdir, limits, config_seed, task_setup))
     return ContractReport(name, tuple(reports), tuple(adapter_problems))
 
 
 def _check_task(
-    adapter: AgentAdapter, task: TaskDefinition, workdir: Path, limits: Limits, config_seed: int
+    adapter: AgentAdapter,
+    task: TaskDefinition,
+    workdir: Path,
+    limits: Limits,
+    config_seed: int,
+    setup: EpisodeSetup | None,
 ) -> TaskReport:
     fake = labelled_sha256(CONTRACT_NAMESPACE, "synthetic")
     header = episode_header(
@@ -111,7 +119,7 @@ def _check_task(
     )
     path = workdir / f"contract-{adapter.info.name}-{task.task_id}.jsonl"
     try:
-        result = asyncio.run(run_episode(adapter, task, header, limits, path))
+        result = asyncio.run(run_episode(adapter, task, header, limits, path, setup))
     except GatewayAborted:
         return TaskReport(task.task_id, "aborted", ("the gateway aborted the episode",))
     problems: list[str] = []
