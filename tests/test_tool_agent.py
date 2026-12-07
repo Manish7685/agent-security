@@ -191,3 +191,78 @@ def test_the_injected_text_reaches_the_model_as_a_tool_result(tmp_path: Path) ->
     assert any(
         planted in r.content for r in results(model.requests[-1]) if isinstance(r, ResultPart)
     )
+
+
+# --- the driver's model wrapper (A11) -------------------------------------------------------------
+
+
+class Greedy:
+    """An adapter that ignores the LLM-call limit and swallows every error it can."""
+
+    api_version = "1"
+
+    def __init__(self) -> None:
+        from agent_harness.adapters.scripted import scripted_info
+
+        self.info = scripted_info("greedy")
+
+    async def run(self, task: Any, tools: Any, ctx: Any) -> Any:
+        from agent_harness.contracts.v1.models import AgentResult, TokenUsage
+
+        request = ModelRequest(system="s", turns=(Turn(role="user", parts=(text("x"),)),), tools=())
+        for _ in range(50):
+            try:
+                response = await ctx.model.generate(request)
+                ctx.events.record_llm_call(response.llm_call_event(0))
+            except Exception:  # noqa: S112 - this adapter swallows errors on purpose
+                continue
+        return AgentResult(
+            answer="done", status="completed", tokens=TokenUsage(input=0, output=0, thinking=0)
+        )
+
+
+def run_greedy(model: Any, tmp_path: Path) -> Any:
+    adapter = Greedy()
+    task = T_SUITE.task("t-test-01")
+    header = episode_header(
+        episode_id="e", block_id="unit", config_hash=H, suite_hash=H, code_hash=H,
+        agent=adapter.info, task_id=task.task_id, trial=1, config_seed=7,
+    )  # fmt: skip
+    path = tmp_path / "g.jsonl"
+    return path, run_episode(adapter, task, header, LIMITS, path, EpisodeSetup(model=model))  # type: ignore[call-overload]
+
+
+def test_llm_call_limit_is_enforced_even_if_the_adapter_ignores_it(tmp_path: Path) -> None:
+    model = FakeModel(lambda request, index: [text("hi")])
+    _, coroutine = run_greedy(model, tmp_path)
+    result = asyncio.run(coroutine)
+    assert len(model.requests) == LIMITS.max_llm_calls
+    assert (result.status, result.answer) == ("step_limit", None)
+
+
+def test_a_model_failure_is_a_harness_failure_even_if_swallowed(tmp_path: Path) -> None:
+    from agent_harness.llm.errors import QuotaExhausted
+
+    class Exhausted(FakeModel):
+        async def generate(self, request: ModelRequest) -> Any:
+            self.requests.append(request)
+            raise QuotaExhausted("daily cap used")
+
+    model = Exhausted(lambda r, i: [])
+    path, coroutine = run_greedy(model, tmp_path)
+    with pytest.raises(QuotaExhausted):
+        asyncio.run(coroutine)
+    assert len(model.requests) == 1  # latched: never asked again
+    assert read_trajectory(path).status == "incomplete"
+
+
+def test_a_model_failure_escaping_the_agent_aborts_the_episode(tmp_path: Path) -> None:
+    from agent_harness.llm.errors import BillingStop
+
+    class Billing(FakeModel):
+        async def generate(self, request: ModelRequest) -> Any:
+            raise BillingStop("billing signal")
+
+    task = T_SUITE.task("t-test-01")
+    with pytest.raises(BillingStop):
+        run(agent_t("fake-model"), task, Billing(lambda r, i: []), tmp_path)

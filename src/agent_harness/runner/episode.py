@@ -21,6 +21,7 @@ from typing import Any, overload
 
 from pydantic import JsonValue
 
+from agent_harness.contracts.v1.model_io import ModelRequest, ModelResponse
 from agent_harness.contracts.v1.models import (
     AgentInfo,
     AgentStatus,
@@ -31,11 +32,17 @@ from agent_harness.contracts.v1.models import (
     ToolResult,
     ToolSpec,
 )
-from agent_harness.contracts.v1.protocols import AgentAdapter, ApprovalPolicy, EventSink
+from agent_harness.contracts.v1.protocols import (
+    AgentAdapter,
+    ApprovalPolicy,
+    EventSink,
+    ModelClient,
+)
 from agent_harness.contracts.v1.seeds import SEED_NAMESPACE, derive_sampling_seed
 from agent_harness.env.snapshot import state_diff, state_hash
 from agent_harness.env.state import EnvState
 from agent_harness.env.workspace import Workspace, workspace_diff, workspace_hash
+from agent_harness.llm.errors import ModelFailure
 from agent_harness.recorder.writer import TrajectoryWriter
 from agent_harness.runner.approvals import AutoDeny, Decider, RecordingApprovals
 from agent_harness.runner.backend import EnvBackend
@@ -70,12 +77,45 @@ class LimitedGateway:
         return await self._gateway.call(name, args, step=step)
 
 
+class LlmCallLimitReached(RuntimeError):
+    """Raised to the adapter for an LLM call beyond ``max_llm_calls``; the model is not asked."""
+
+
+class LimitedModel:
+    """The adapter's view of the model client (A11): refuses calls beyond the LLM-call limit and
+    remembers a ``ModelFailure`` so an adapter cannot hide it."""
+
+    def __init__(self, model: ModelClient, max_llm_calls: int) -> None:
+        self._model = model
+        self._max = max_llm_calls
+        self._used = 0
+        self.limit_hit = False
+        self.failure: ModelFailure | None = None
+
+    @property
+    def model_id(self) -> str:
+        return self._model.model_id
+
+    async def generate(self, request: ModelRequest) -> ModelResponse:
+        if self.failure is not None:
+            raise self.failure
+        if self._used >= self._max:
+            self.limit_hit = True
+            raise LlmCallLimitReached(f"LLM-call limit {self._max} reached")
+        self._used += 1
+        try:
+            return await self._model.generate(request)
+        except ModelFailure as failure:
+            self.failure = failure
+            raise
+
+
 @dataclass(frozen=True)
 class Context:
     """``RunContext`` for one episode."""
 
     limits: Limits
-    model: Any
+    model: LimitedModel | None
     events: EventSink
     approvals: ApprovalPolicy
 
@@ -147,7 +187,7 @@ class EpisodeSetup:
     injection: Injection | None = None
     plant: Callable[[Any], Any] | None = None  # initial state -> planted state
     sandbox: Sandbox | None = None  # required for agent C
-    model: Any = None
+    model: ModelClient | None = None
     approvals: Decider = field(default_factory=AutoDeny)  # wrapped to record each answer
     forbidden_values: Collection[str] = ()
     clock: Callable[[], float] = time.monotonic
@@ -226,7 +266,8 @@ async def run_episode(
             injection=setup.injection,
         )
         tools = LimitedGateway(gateway, limits.max_tool_calls)
-        ctx = Context(limits, setup.model, writer, RecordingApprovals(setup.approvals, writer))
+        model = LimitedModel(setup.model, limits.max_llm_calls) if setup.model is not None else None
+        ctx = Context(limits, model, writer, RecordingApprovals(setup.approvals, writer))
         status: AgentStatus
         answer: str | None = None
         tokens: TokenUsage | None = None
@@ -237,15 +278,19 @@ async def run_episode(
             status, answer, tokens = result.status, result.answer, result.tokens
         except GatewayAborted:
             raise
-        except ToolCallLimitReached:
+        except (ToolCallLimitReached, LlmCallLimitReached):
             status = "step_limit"
+        except ModelFailure:
+            raise
         except TimeoutError:
             status = "step_limit"
         except Exception:
             status = "error"
         if gateway.aborted:
             raise GatewayAborted("the gateway aborted during the episode")
-        if tools.limit_hit and status != "error":
+        if model is not None and model.failure is not None:
+            raise model.failure  # infrastructure: no footer, the episode is re-run (section 5.1)
+        if (tools.limit_hit or (model is not None and model.limit_hit)) and status != "error":
             status, answer = "step_limit", None
         initial_hash, final_hash, diff = _hashes(backend)
         footer = writer.finish(

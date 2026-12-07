@@ -157,6 +157,7 @@ class ToolAgent:
                         name=part.name,
                         content=result.content,
                         is_error=result.is_error,
+                        call_id=part.id,
                     )
                 )
             return {"turns": [*state["turns"], Turn(role="user", parts=tuple(results))]}

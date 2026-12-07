@@ -24,10 +24,16 @@ agent-harness = "agent_harness.cli:main"
 agents = [
     "langgraph>=1,<2",
 ]
+# The Gemini model client, quota ledger and cache (SEC-2 step 10). tzdata gives Windows the IANA
+# time zones the ledger's Pacific-day window needs.
+gemini = [
+    "google-genai>=1,<2",
+    "tzdata>=2025.2 ; sys_platform == 'win32'",
+]
 
 [dependency-groups]
 dev = [
-    "agent-harness-sec[agents]",  # tests run the adapters
+    "agent-harness-sec[agents,gemini]",  # tests run the adapters and the client (never a model)
     "jsonschema>=4.23,<5",
     "mypy>=1.18,<3",
     "pre-commit>=4.3,<5",

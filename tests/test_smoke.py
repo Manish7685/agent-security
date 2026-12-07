@@ -83,7 +83,7 @@ def test_dependencies_are_the_approved_core_only() -> None:
         name: {d.split(">")[0] for d in deps}
         for name, deps in project.get("optional-dependencies", {}).items()
     }
-    assert extras == {"agents": {"langgraph"}}
+    assert extras == {"agents": {"langgraph"}, "gemini": {"google-genai", "tzdata"}}
 
 
 def test_python_dash_m_runs() -> None:

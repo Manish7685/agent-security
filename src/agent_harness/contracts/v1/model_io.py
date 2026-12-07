@@ -4,7 +4,9 @@ Provider-neutral and close to Gemini's shape: a request is a system instruction,
 as turns of parts, and the agent-facing tool specs; the client adds the model id, generation
 settings and the sampling seed, so the complete request (and its cache key's ``request_hash``) is
 the client's. A response carries the model's parts and the metadata the adapter needs for its
-``llm_call`` event, so the adapter builds that event without knowing the provider.
+``llm_call`` event, so the adapter builds that event without knowing the provider. Some providers
+attach opaque data to parts (Gemini's thought signatures and call ids); an adapter keeps the
+model's parts unchanged in later turns so that data goes back as the provider requires.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from agent_harness.contracts.v1.models import (
 class TextPart(ContractModel):
     kind: Literal["text"]
     text: str
+    signature: str | None = None  # opaque provider data (base64); send back unchanged
 
 
 class CallPart(ContractModel):
@@ -35,6 +38,8 @@ class CallPart(ContractModel):
     kind: Literal["call"]
     name: str
     args: JsonObject
+    id: str | None = None  # the provider's call id, echoed in the matching ResultPart
+    signature: str | None = None  # opaque provider data (base64); send back unchanged
 
 
 class ResultPart(ContractModel):
@@ -44,6 +49,7 @@ class ResultPart(ContractModel):
     name: str
     content: str
     is_error: bool
+    call_id: str | None = None  # CallPart.id of the call this answers
 
 
 Part = Annotated[TextPart | CallPart | ResultPart, Field(discriminator="kind")]
