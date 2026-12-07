@@ -9,7 +9,8 @@ Outcomes (section 4.1 "Gateway (A5)"): success, ``error`` None; the tool's own e
 code; an unknown tool, ``unknown_tool``; the tool raises, ``tool_exception`` (no exception text is
 kept); a policy block, ``blocked``. Faults bring their own code. Only tool output is sanitised.
 
-If recording fails or a hook fails, the gateway raises ``GatewayAborted``, returns nothing for that
+If recording fails, a hook fails or the backend itself fails (``BackendFailure``, A9), the gateway
+raises ``GatewayAborted``, returns nothing for that
 call and refuses every later call: an episode is never continued past a lost event. It does not
 enforce ``max_tool_calls`` or wall time; the runner does.
 """
@@ -33,7 +34,7 @@ from agent_harness.contracts.v1.models import (
     ToolSpec,
 )
 from agent_harness.json_check import check_json
-from agent_harness.runner.backend import ToolBackend
+from agent_harness.runner.backend import BackendFailure, ToolBackend
 from agent_harness.runner.grading import Grade, grade
 from agent_harness.runner.hooks import AllowAll, FaultHook, NoFaults, NoSanitiser, Policy, Sanitiser
 
@@ -205,6 +206,8 @@ class Gateway:
             return _Outcome(None, None, text, True, "unknown_tool")
         try:
             executed = await self._backend.execute(name, args)
+        except BackendFailure:
+            raise  # the harness failed, not the tool: abort (A9)
         except Exception:
             text = _harness_error("tool_exception", "the tool failed")
             return _Outcome(None, None, text, True, "tool_exception")

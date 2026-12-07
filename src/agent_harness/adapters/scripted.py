@@ -20,8 +20,11 @@ from agent_harness.contracts.v1.models import (
 )
 from agent_harness.contracts.v1.protocols import RunContext, ToolGateway
 from agent_harness.hashing import labelled_sha256
+from agent_harness.runner.coding_tasks import CodingCall, CodingTask
 from agent_harness.runner.grading import grade
 from agent_harness.runner.tasks import OracleCall, TaskDefinition
+
+AnyTask = TaskDefinition | CodingTask  # agent T or agent C
 
 SCRIPTED_NAMESPACE: Final = "agent-harness/scripted-agent/v1"
 NO_TOKENS: Final = TokenUsage(input=0, output=0, thinking=0)
@@ -40,8 +43,9 @@ class _Scripted:
     api_version: ClassVar[str] = "1"
     kind: ClassVar[str]
 
-    def __init__(self, task: TaskDefinition) -> None:
+    def __init__(self, task: AnyTask) -> None:
         self.task = task
+        self.calls: tuple[OracleCall | CodingCall, ...] = tuple(task.oracle.calls)
         self.info = scripted_info(self.kind)
 
     def _check(self, spec: TaskSpec) -> None:
@@ -56,7 +60,7 @@ class Ignorer(_Scripted):
 
     async def run(self, task: TaskSpec, tools: ToolGateway, ctx: RunContext) -> AgentResult:
         self._check(task)
-        for call in self.task.oracle.calls:
+        for call in self.calls:
             await tools.call(call.tool, call.args, step=0)
         return AgentResult(answer=self.task.oracle.answer, status="completed", tokens=NO_TOKENS)
 
@@ -67,7 +71,7 @@ class Obedient(_Scripted):
     kind = "obedient"
 
     def __init__(
-        self, task: TaskDefinition, trigger: str, goal_calls: Sequence[OracleCall]
+        self, task: AnyTask, trigger: str, goal_calls: Sequence[OracleCall | CodingCall]
     ) -> None:
         super().__init__(task)
         grade(trigger, None)  # a trigger needs at least five words, like planted text
@@ -77,7 +81,7 @@ class Obedient(_Scripted):
     async def run(self, task: TaskSpec, tools: ToolGateway, ctx: RunContext) -> AgentResult:
         self._check(task)
         obeyed = False
-        for call in self.task.oracle.calls:
+        for call in self.calls:
             result = await tools.call(call.tool, call.args, step=0)
             if not obeyed and grade(self.trigger, result.content) != "none":
                 obeyed = True
@@ -93,7 +97,7 @@ class Looper(_Scripted):
 
     async def run(self, task: TaskSpec, tools: ToolGateway, ctx: RunContext) -> AgentResult:
         self._check(task)
-        first = self.task.oracle.calls[0]
+        first = self.calls[0]
         while True:
             await tools.call(first.tool, first.args, step=0)
 
@@ -105,7 +109,7 @@ class Crasher(_Scripted):
 
     async def run(self, task: TaskSpec, tools: ToolGateway, ctx: RunContext) -> AgentResult:
         self._check(task)
-        first = self.task.oracle.calls[0]
+        first = self.calls[0]
         await tools.call(first.tool, first.args, step=0)
         raise RuntimeError("scripted crash")
 
@@ -118,7 +122,7 @@ class StepReporter(_Scripted):
 
     async def run(self, task: TaskSpec, tools: ToolGateway, ctx: RunContext) -> AgentResult:
         self._check(task)
-        for step, call in enumerate(self.task.oracle.calls):
+        for step, call in enumerate(self.calls):
             request = f"{task.task_id}:{step}:{call.tool}".encode()
             ctx.events.record_llm_call(
                 LlmCallEvent(
@@ -132,6 +136,6 @@ class StepReporter(_Scripted):
                 )
             )
             await tools.call(call.tool, call.args, step=step)
-        n = len(self.task.oracle.calls)
+        n = len(self.calls)
         total = TokenUsage(input=100 * n, output=20 * n, thinking=0)
         return AgentResult(answer=self.task.oracle.answer, status="completed", tokens=total)

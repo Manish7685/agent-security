@@ -20,6 +20,11 @@ from agent_harness.env.state import EnvState
 from agent_harness.env.tools import TOOLS, tool_definitions
 
 
+class BackendFailure(RuntimeError):
+    """The backend itself failed (for example Docker is unreachable), not the tool: the gateway
+    aborts the episode instead of returning a ``tool_exception`` result (amendment A9)."""
+
+
 @dataclass(frozen=True)
 class BackendResult:
     """The tool's serialised result; ``error_code`` is set exactly when it is an error result."""

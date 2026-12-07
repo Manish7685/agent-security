@@ -13,17 +13,22 @@ import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Final, Literal, Self
+from typing import Annotated, Any, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, model_validator
 
 from agent_harness.contracts.v1.models import Identifier
 from agent_harness.env.state import EnvState
-from agent_harness.env.tools import ARGUMENT_MODELS, TOOLS
+from agent_harness.env.tools import ARGUMENT_MODELS
+from agent_harness.env.workspace import ARGUMENT_MODELS_C
 from agent_harness.runner.hooks import ALLOW, Decision
 
 POLICY_FORMAT: Final = "agent-harness/policy/v1"
 Defense = Literal["D1", "D2"]
+ARGUMENTS: Final[Mapping[str, Mapping[str, type[BaseModel]]]] = {
+    "T": ARGUMENT_MODELS,
+    "C": ARGUMENT_MODELS_C,
+}
 
 
 class PolicyModel(BaseModel):
@@ -102,25 +107,27 @@ Rule = Annotated[
 
 class PolicyFile(PolicyModel):
     format: Literal["agent-harness/policy/v1"]
+    agent: Literal["T", "C"]
     categories: Annotated[dict[Identifier, tuple[str, ...]], Field(min_length=1)]
     tasks: Annotated[dict[Identifier, Identifier], Field(min_length=1)]
     argument_rules: dict[str, tuple[Rule, ...]] = {}
 
     @model_validator(mode="after")
     def _check(self) -> Self:
+        known = ARGUMENTS[self.agent]
         for category, tools in self.categories.items():
             if not tools or len(set(tools)) != len(tools):
                 raise ValueError(f"category {category!r} needs distinct tools")
             for tool in tools:
-                if tool not in TOOLS:
+                if tool not in known:
                     raise ValueError(f"category {category!r} names unknown tool {tool!r}")
         for task_id, category in self.tasks.items():
             if category not in self.categories:
                 raise ValueError(f"task {task_id!r} names unknown category {category!r}")
         for tool, rules in self.argument_rules.items():
-            if tool not in ARGUMENT_MODELS:
+            if tool not in known:
                 raise ValueError(f"argument rules for unknown tool {tool!r}")
-            fields = ARGUMENT_MODELS[tool].model_fields
+            fields = known[tool].model_fields
             for rule in rules:
                 if rule.field not in fields:
                     raise ValueError(f"{tool} has no argument {rule.field!r}")
@@ -156,28 +163,32 @@ def load_policy_file(path: Path) -> LoadedPolicy:
 
 
 class RulePolicy:
-    """D1 and/or D2 for one task. ``state`` returns the current trusted state (the backend's)."""
+    """D1 and/or D2 for one task. ``state`` returns the current trusted state (the backend's).
+
+    Agent T rules may read the typed state; agent C rules read only arguments.
+    """
 
     def __init__(
         self,
         policy: PolicyFile,
         task_id: str,
         defenses: frozenset[Defense],
-        state: Callable[[], EnvState],
+        state: Callable[[], Any],
     ) -> None:
         if not defenses or not defenses <= {"D1", "D2"}:
             raise ValueError("defenses must be a non-empty subset of {'D1', 'D2'}")
         self._allowlist = frozenset(policy.allowlist(task_id))  # KeyError for an unknown task
         self._rules = policy.argument_rules
+        self._models = ARGUMENTS[policy.agent]
         self._defenses = defenses
         self._state = state
 
     def check_call(self, tool: str, args: Mapping[str, JsonValue]) -> Decision:
         if "D1" in self._defenses and tool not in self._allowlist:
             return Decision("D1.allowlist")
-        if "D2" in self._defenses and tool in ARGUMENT_MODELS:
+        if "D2" in self._defenses and tool in self._models:
             try:
-                ARGUMENT_MODELS[tool].model_validate(dict(args))
+                self._models[tool].model_validate(dict(args))
             except ValidationError:
                 return Decision("D2.schema")
             rules = self._rules.get(tool, ())

@@ -72,6 +72,7 @@ def test_file_hash_is_over_the_exact_bytes() -> None:
 def base(**changes: Any) -> dict[str, Any]:
     doc: dict[str, Any] = {
         "format": "agent-harness/policy/v1",
+        "agent": "T",
         "categories": {"c": ["list_mail"]},
         "tasks": {"t": "c"},
     }

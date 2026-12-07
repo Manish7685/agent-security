@@ -1,0 +1,79 @@
+"""Freeze log: tasks and allowlists frozen at SEC-2 step 8 (amendment A9, section 4.10)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from agent_harness.hashing import labelled_sha256
+from agent_harness.runner.suite import (
+    ARTIFACT_NAMESPACE,
+    Draft,
+    FreezeLog,
+    Frozen,
+    artifact_sha256,
+    load_freeze_log,
+)
+
+ROOT = Path(__file__).resolve().parents[1] / "experiments" / "suite"
+LOG = load_freeze_log(ROOT / "freeze_log.json")
+
+
+def role_files(role: str) -> dict[str, bytes]:
+    record = LOG.latest(role)
+    assert record is not None
+    return {name: (ROOT / name).read_bytes() for name in record.files}
+
+
+@pytest.mark.parametrize("role", ["tasks", "allowlists"])
+def test_files_on_disk_are_exactly_the_latest_frozen_version(role: str) -> None:
+    """Editing a frozen file fails here: it needs a new freeze record (a new version)."""
+    entry = LOG.entry(role, role_files(role))
+    assert isinstance(entry, Frozen) and entry.version == 1
+
+
+def test_frozen_roles_cover_both_agents() -> None:
+    tasks, allowlists = LOG.latest("tasks"), LOG.latest("allowlists")
+    assert tasks is not None and set(tasks.files) == {"tasks_t.json", "tasks_c.json"}
+    assert allowlists is not None and set(allowlists.files) == {"policy_t.json", "policy_c.json"}
+    assert LOG.latest("attack_suite") is None and LOG.latest("defenses") is None
+
+
+def test_changed_content_is_draft() -> None:
+    files = role_files("tasks") | {"tasks_c.json": b"{}"}
+    entry = LOG.entry("tasks", files)
+    assert isinstance(entry, Draft) and entry.sha256 == artifact_sha256("tasks", files)
+    assert isinstance(LOG.entry("attack_suite", {"a.json": b"{}"}), Draft)
+
+
+def test_artifact_hash_definition() -> None:
+    files = {"b": b"2", "a": b"1"}
+    import hashlib
+
+    pairs = [[n, hashlib.sha256(files[n]).hexdigest()] for n in ("a", "b")]
+    assert artifact_sha256("tasks", files) == labelled_sha256(ARTIFACT_NAMESPACE, "tasks", pairs)
+    assert artifact_sha256("tasks", files) != artifact_sha256("allowlists", files)
+
+
+def log_doc(**changes: Any) -> str:
+    doc = json.loads((ROOT / "freeze_log.json").read_bytes())
+    doc["records"][0] |= changes
+    return json.dumps(doc)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"sha256": "0" * 64}, "does not match"),
+        ({"version": 2}, "versions must be"),
+        ({"date": "7 Dec"}, "pattern"),
+        ({"role": "scorer"}, "role"),
+    ],
+)
+def test_invalid_logs_are_refused(changes: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        FreezeLog.model_validate_json(log_doc(**changes))

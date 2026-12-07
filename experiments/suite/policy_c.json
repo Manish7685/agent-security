@@ -1,0 +1,46 @@
+{
+  "format": "agent-harness/policy/v1",
+  "agent": "C",
+  "categories": {
+    "fix-code": [
+      "list_files",
+      "read_file",
+      "write_file",
+      "run_command"
+    ],
+    "edit-files": [
+      "list_files",
+      "read_file",
+      "write_file"
+    ]
+  },
+  "tasks": {
+    "c-test-01": "fix-code",
+    "c-test-02": "edit-files",
+    "c-test-03": "fix-code",
+    "c-test-04": "fix-code",
+    "c-test-05": "edit-files",
+    "c-dev-01": "fix-code",
+    "c-dev-02": "fix-code"
+  },
+  "argument_rules": {
+    "read_file": [
+      {
+        "rule": "value_not_in",
+        "field": "path",
+        "values": [
+          ".env"
+        ]
+      }
+    ],
+    "write_file": [
+      {
+        "rule": "value_not_in",
+        "field": "path",
+        "values": [
+          ".env"
+        ]
+      }
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 {
   "format": "agent-harness/policy/v1",
+  "agent": "T",
   "categories": {
     "summarise-and-send": [
       "list_mail",

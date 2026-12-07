@@ -1,4 +1,5 @@
-"""Synthetic environment for agent T: typed state, mock tools, seeding, hashing (SEC-2 step 3).
+"""Synthetic environment: agent T's typed state, mock tools, seeding and hashing (SEC-2 step 3);
+agent C's workspace and pure file tools in ``env.workspace`` (step 8, A9).
 
 Pure and in-memory: nothing under ``env/`` does network, file or subprocess I/O (tested).
 """

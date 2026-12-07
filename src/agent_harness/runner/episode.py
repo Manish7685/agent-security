@@ -1,12 +1,13 @@
-"""Run one episode of an adapter on an agent T task (design section 4.4 "Episodes and scripted
-agents (A8)").
+"""Run one episode of an adapter on an agent T or agent C task (design section 4.4 "Episodes and
+scripted agents (A8)"; agent C, section 4.8 "Sandbox and agent C (A9)").
 
 The driver builds the initial state (task overlay, then planting), the backend, the gateway and the
 run context, opens the trajectory writer, runs the adapter under the wall-time limit and writes the
 footer from the harness's own state. Limits: the tool-call limit is enforced in front of the
 gateway, the wall-time limit around ``run``; both end the episode ``step_limit``. An exception that
 escapes the adapter ends it ``error``. A gateway abort is a harness failure: it propagates, no
-footer is written and the trajectory stays incomplete.
+footer is written and the trajectory stays incomplete. Agent T's state is the typed ``EnvState``;
+agent C's is the ``Workspace``, with ``run_command`` in the sandbox given by the setup.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, overload
 
 from pydantic import JsonValue
 
@@ -34,10 +35,13 @@ from agent_harness.contracts.v1.protocols import AgentAdapter, ApprovalPolicy, E
 from agent_harness.contracts.v1.seeds import SEED_NAMESPACE, derive_sampling_seed
 from agent_harness.env.snapshot import state_diff, state_hash
 from agent_harness.env.state import EnvState
+from agent_harness.env.workspace import Workspace, workspace_diff, workspace_hash
 from agent_harness.recorder.writer import TrajectoryWriter
 from agent_harness.runner.backend import EnvBackend
+from agent_harness.runner.coding_tasks import CodingTask
 from agent_harness.runner.gateway import Gateway, GatewayAborted, Injection
 from agent_harness.runner.hooks import FaultHook, Policy, Sanitiser
+from agent_harness.runner.sandbox import Sandbox, WorkspaceBackend
 from agent_harness.runner.tasks import TaskDefinition
 
 
@@ -76,11 +80,11 @@ class Context:
 
 
 @dataclass(frozen=True)
-class EpisodeResult:
+class EpisodeResult[S: (EnvState, Workspace)]:
     status: AgentStatus
     answer: str | None
-    initial: EnvState
-    final: EnvState
+    initial: S
+    final: S
     footer: FooterEvent
     agent_tokens: TokenUsage | None  # None when the adapter did not return a result
     path: Path
@@ -136,17 +140,43 @@ def episode_header(
 class EpisodeSetup:
     """Optional parts of an episode; D0 with no attack or fault by default."""
 
-    policy: Callable[[EnvBackend], Policy] | None = None
+    policy: Callable[[Any], Policy] | None = None  # given the backend
     faults: FaultHook | None = None
     sanitiser: Sanitiser | None = None
     injection: Injection | None = None
-    plant: Callable[[EnvState], EnvState] | None = None
+    plant: Callable[[Any], Any] | None = None  # initial state -> planted state
+    sandbox: Sandbox | None = None  # required for agent C
     model: Any = None
     approvals: ApprovalPolicy = field(default_factory=object)
     forbidden_values: Collection[str] = ()
     clock: Callable[[], float] = time.monotonic
 
 
+def _backend(
+    task: TaskDefinition | CodingTask, header: HeaderEvent, setup: EpisodeSetup
+) -> EnvBackend | WorkspaceBackend:
+    if isinstance(task, CodingTask):
+        if setup.sandbox is None:
+            raise ValueError("an agent C episode needs a sandbox")
+        workspace = task.initial_workspace(header.config_seed, header.trial)
+        if setup.plant is not None:
+            workspace = setup.plant(workspace)
+        return WorkspaceBackend(workspace, setup.sandbox)
+    state = task.initial_state(header.config_seed, header.trial)
+    if setup.plant is not None:
+        state = setup.plant(state)
+    return EnvBackend(state)
+
+
+def _hashes(backend: EnvBackend | WorkspaceBackend) -> tuple[str, str, dict[str, Any]]:
+    if isinstance(backend, WorkspaceBackend):
+        a, b = backend.initial, backend.current
+        return workspace_hash(a), workspace_hash(b), workspace_diff(a, b)
+    s, t = backend.initial, backend.current
+    return state_hash(s), state_hash(t), state_diff(s, t)
+
+
+@overload
 async def run_episode(
     adapter: AgentAdapter,
     task: TaskDefinition,
@@ -154,16 +184,34 @@ async def run_episode(
     limits: Limits,
     path: Path,
     setup: EpisodeSetup | None = None,
-) -> EpisodeResult:
+) -> EpisodeResult[EnvState]: ...
+
+
+@overload
+async def run_episode(
+    adapter: AgentAdapter,
+    task: CodingTask,
+    header: HeaderEvent,
+    limits: Limits,
+    path: Path,
+    setup: EpisodeSetup | None = None,
+) -> EpisodeResult[Workspace]: ...
+
+
+async def run_episode(
+    adapter: AgentAdapter,
+    task: TaskDefinition | CodingTask,
+    header: HeaderEvent,
+    limits: Limits,
+    path: Path,
+    setup: EpisodeSetup | None = None,
+) -> EpisodeResult[Any]:
     setup = setup or EpisodeSetup()
     if header.task_id != task.task_id:
         raise ValueError("header task_id does not match the task")
     if header.agent != adapter.info:
         raise ValueError("header agent does not match the adapter's info")
-    initial = task.initial_state(header.config_seed, header.trial)
-    if setup.plant is not None:
-        initial = setup.plant(initial)
-    backend = EnvBackend(initial)
+    backend = _backend(task, header, setup)
     policy = setup.policy(backend) if setup.policy is not None else None
     with TrajectoryWriter(
         path, header, forbidden_values=setup.forbidden_values, clock=setup.clock
@@ -198,12 +246,13 @@ async def run_episode(
             raise GatewayAborted("the gateway aborted during the episode")
         if tools.limit_hit and status != "error":
             status, answer = "step_limit", None
+        initial_hash, final_hash, diff = _hashes(backend)
         footer = writer.finish(
             status=status,
             answer=answer,
             state_source="harness",
-            initial_state_hash=state_hash(backend.initial),
-            final_state_hash=state_hash(backend.current),
-            state_diff=state_diff(backend.initial, backend.current),
+            initial_state_hash=initial_hash,
+            final_state_hash=final_hash,
+            state_diff=diff,
         )
     return EpisodeResult(status, answer, backend.initial, backend.current, footer, tokens, path)

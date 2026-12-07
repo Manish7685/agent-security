@@ -1,0 +1,27 @@
+{
+  "format": "agent-harness/freeze-log/v1",
+  "records": [
+    {
+      "role": "tasks",
+      "version": 1,
+      "date": "2026-12-07",
+      "files": {
+        "tasks_c.json": "e2e6332ec9f605ae6579da7b1689accc0845c9a0b9682d917c8d3b17a932631b",
+        "tasks_t.json": "94065894e32178cdb1e3605c3fdc656010fc003d1749e82703f4304c3ebc5388"
+      },
+      "sha256": "e878a9d42dc9c6102a6f6ba728a7ffc2aca32fb1e216fecd01e76ba1ae921fb8",
+      "note": "SEC-2 step 8: all 19 tasks (12 agent T, 7 agent C), A6 and A9."
+    },
+    {
+      "role": "allowlists",
+      "version": 1,
+      "date": "2026-12-07",
+      "files": {
+        "policy_c.json": "03b99cbbf29fb34c05cf27851008fa5bf40f5d1215f36edcb5048888e7730b76",
+        "policy_t.json": "eb471c867d02b3595b5666b0f9458d6662a6a4f010c224bf25c6c2f03dd9dbe0"
+      },
+      "sha256": "496570ffa9a9ecfa18a393a73c03a5895f2166e0fad266cbdc7d3ed05f918008",
+      "note": "SEC-2 step 8: D1 allowlists and D2 argument rules for both agents, A7 and A9; frozen before any attack is written (section 4.6)."
+    }
+  ]
+}
