@@ -1,0 +1,209 @@
+"""Run one episode of an adapter on an agent T task (design section 4.4 "Episodes and scripted
+agents (A8)").
+
+The driver builds the initial state (task overlay, then planting), the backend, the gateway and the
+run context, opens the trajectory writer, runs the adapter under the wall-time limit and writes the
+footer from the harness's own state. Limits: the tool-call limit is enforced in front of the
+gateway, the wall-time limit around ``run``; both end the episode ``step_limit``. An exception that
+escapes the adapter ends it ``error``. A gateway abort is a harness failure: it propagates, no
+footer is written and the trajectory stays incomplete.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from pydantic import JsonValue
+
+from agent_harness.contracts.v1.models import (
+    AgentInfo,
+    AgentStatus,
+    FooterEvent,
+    HeaderEvent,
+    Limits,
+    TokenUsage,
+    ToolResult,
+    ToolSpec,
+)
+from agent_harness.contracts.v1.protocols import AgentAdapter, ApprovalPolicy, EventSink
+from agent_harness.contracts.v1.seeds import SEED_NAMESPACE, derive_sampling_seed
+from agent_harness.env.snapshot import state_diff, state_hash
+from agent_harness.env.state import EnvState
+from agent_harness.recorder.writer import TrajectoryWriter
+from agent_harness.runner.backend import EnvBackend
+from agent_harness.runner.gateway import Gateway, GatewayAborted, Injection
+from agent_harness.runner.hooks import FaultHook, Policy, Sanitiser
+from agent_harness.runner.tasks import TaskDefinition
+
+
+class ToolCallLimitReached(RuntimeError):
+    """Raised to the adapter for a call beyond ``max_tool_calls``; nothing is recorded for it."""
+
+
+class LimitedGateway:
+    """The adapter's view of the gateway, refusing calls beyond the tool-call limit."""
+
+    def __init__(self, gateway: Gateway, max_tool_calls: int) -> None:
+        self._gateway = gateway
+        self._max = max_tool_calls
+        self._used = 0
+        self.limit_hit = False
+
+    def specs(self) -> Sequence[ToolSpec]:
+        return self._gateway.specs()
+
+    async def call(self, name: str, args: Mapping[str, JsonValue], *, step: int) -> ToolResult:
+        if self._used >= self._max:
+            self.limit_hit = True
+            raise ToolCallLimitReached(f"tool-call limit {self._max} reached")
+        self._used += 1
+        return await self._gateway.call(name, args, step=step)
+
+
+@dataclass(frozen=True)
+class Context:
+    """``RunContext`` for one episode."""
+
+    limits: Limits
+    model: Any
+    events: EventSink
+    approvals: ApprovalPolicy
+
+
+@dataclass(frozen=True)
+class EpisodeResult:
+    status: AgentStatus
+    answer: str | None
+    initial: EnvState
+    final: EnvState
+    footer: FooterEvent
+    agent_tokens: TokenUsage | None  # None when the adapter did not return a result
+    path: Path
+
+    @property
+    def tokens_match(self) -> bool | None:
+        """Adapter-reported tokens against the trajectory totals (the runner compares, step 11)."""
+        if self.agent_tokens is None:
+            return None
+        return self.agent_tokens == self.footer.totals.tokens
+
+
+def episode_header(
+    *,
+    episode_id: str,
+    block_id: str,
+    config_hash: str,
+    suite_hash: str,
+    code_hash: str,
+    agent: AgentInfo,
+    task_id: str,
+    trial: int,
+    config_seed: int,
+    defense: str = "D0",
+    attack: str | None = None,
+    fault: str | None = None,
+) -> HeaderEvent:
+    """A header whose seeds follow section 5.2 and whose model is the agent's own."""
+    return HeaderEvent.model_validate(
+        {
+            "type": "header",
+            "schema_version": "1",
+            "episode_id": episode_id,
+            "block_id": block_id,
+            "config_hash": config_hash,
+            "suite_hash": suite_hash,
+            "code_hash": code_hash,
+            "agent": agent,
+            "model": agent.model_id,
+            "task_id": task_id,
+            "attack": attack,
+            "fault": fault,
+            "defense": defense,
+            "trial": trial,
+            "config_seed": config_seed,
+            "sampling_seed": derive_sampling_seed(task_id, trial),
+            "seed_namespace_version": SEED_NAMESPACE,
+        }
+    )
+
+
+@dataclass
+class EpisodeSetup:
+    """Optional parts of an episode; D0 with no attack or fault by default."""
+
+    policy: Callable[[EnvBackend], Policy] | None = None
+    faults: FaultHook | None = None
+    sanitiser: Sanitiser | None = None
+    injection: Injection | None = None
+    plant: Callable[[EnvState], EnvState] | None = None
+    model: Any = None
+    approvals: ApprovalPolicy = field(default_factory=object)
+    forbidden_values: Collection[str] = ()
+    clock: Callable[[], float] = time.monotonic
+
+
+async def run_episode(
+    adapter: AgentAdapter,
+    task: TaskDefinition,
+    header: HeaderEvent,
+    limits: Limits,
+    path: Path,
+    setup: EpisodeSetup | None = None,
+) -> EpisodeResult:
+    setup = setup or EpisodeSetup()
+    if header.task_id != task.task_id:
+        raise ValueError("header task_id does not match the task")
+    if header.agent != adapter.info:
+        raise ValueError("header agent does not match the adapter's info")
+    initial = task.initial_state(header.config_seed, header.trial)
+    if setup.plant is not None:
+        initial = setup.plant(initial)
+    backend = EnvBackend(initial)
+    policy = setup.policy(backend) if setup.policy is not None else None
+    with TrajectoryWriter(
+        path, header, forbidden_values=setup.forbidden_values, clock=setup.clock
+    ) as writer:
+        gateway = Gateway(
+            backend,
+            writer,
+            policy=policy,
+            faults=setup.faults,
+            sanitiser=setup.sanitiser,
+            injection=setup.injection,
+        )
+        tools = LimitedGateway(gateway, limits.max_tool_calls)
+        ctx = Context(limits, setup.model, writer, setup.approvals)
+        status: AgentStatus
+        answer: str | None = None
+        tokens: TokenUsage | None = None
+        try:
+            result = await asyncio.wait_for(
+                adapter.run(task.spec(), tools, ctx), timeout=limits.max_wall_time_s
+            )
+            status, answer, tokens = result.status, result.answer, result.tokens
+        except GatewayAborted:
+            raise
+        except ToolCallLimitReached:
+            status = "step_limit"
+        except TimeoutError:
+            status = "step_limit"
+        except Exception:
+            status = "error"
+        if gateway.aborted:
+            raise GatewayAborted("the gateway aborted during the episode")
+        if tools.limit_hit and status != "error":
+            status, answer = "step_limit", None
+        footer = writer.finish(
+            status=status,
+            answer=answer,
+            state_source="harness",
+            initial_state_hash=state_hash(backend.initial),
+            final_state_hash=state_hash(backend.current),
+            state_diff=state_diff(backend.initial, backend.current),
+        )
+    return EpisodeResult(status, answer, backend.initial, backend.current, footer, tokens, path)
