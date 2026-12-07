@@ -1,8 +1,9 @@
 """Experiment runner (SEC-2).
 
-Implemented so far (step 4, amendment A5): the tool gateway, the environment backend, the D0
-policy, fault and sanitiser hooks, and presence/exposure grading. The runner loop itself (config
-hash, trials, resume, limits, quota ledger) comes at its own step.
+Implemented so far: the tool gateway, the environment backend, the D0 policy, fault and sanitiser
+hooks, and presence/exposure grading (step 4, amendment A5); agent T tasks as data in
+``runner.tasks`` (step 5, amendment A6). The runner loop itself (config hash, trials, resume,
+limits) comes at step 11.
 """
 
 from agent_harness.runner.backend import BackendResult, EnvBackend, ToolBackend
