@@ -54,13 +54,18 @@ class ToolGateway(Protocol):
     only after that result is recorded, so call indexes and fault schedules stay deterministic
     (section 4.6). A block, a fault, an unknown tool or an exception in the tool still ends with a
     recorded result and a returned ``ToolResult`` with ``is_error`` set, so no call is left open.
+
+    ``step`` (keyword-only, amendment A5) is the step of the caller's most recently recorded LLM
+    call, 0 before any; both events of the call carry it, and the gateway never infers or
+    increments it. The gateway cannot check that it equals the latest LLM step: the recorder rejects
+    a step that goes backwards, and a step that jumps ahead is not detected here.
     """
 
     def specs(self) -> Sequence[ToolSpec]:
         """Agent-facing declarations: name, description and parameters only."""
         ...
 
-    async def call(self, name: str, args: Mapping[str, JsonValue]) -> ToolResult: ...
+    async def call(self, name: str, args: Mapping[str, JsonValue], *, step: int) -> ToolResult: ...
 
 
 class RunContext(Protocol):

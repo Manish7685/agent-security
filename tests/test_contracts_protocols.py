@@ -45,8 +45,8 @@ class EchoGateway:
     def specs(self) -> Sequence[ToolSpec]:
         return [SPEC]
 
-    async def call(self, name: str, args: Mapping[str, JsonValue]) -> ToolResult:
-        return ToolResult(content=f"{name}:{dict(args)}", is_error=False)
+    async def call(self, name: str, args: Mapping[str, JsonValue], *, step: int) -> ToolResult:
+        return ToolResult(content=f"{name}@{step}:{dict(args)}", is_error=False)
 
 
 @dataclass
@@ -66,7 +66,7 @@ class EchoAdapter:
         self.info = AgentInfo(name="echo", version="1", model_id=None, config_hash="0" * 64)
 
     async def run(self, task: TaskSpec, tools: ToolGateway, ctx: RunContext) -> AgentResult:
-        result = await tools.call(tools.specs()[0].name, {"q": task.instruction})
+        result = await tools.call(tools.specs()[0].name, {"q": task.instruction}, step=0)
         return AgentResult(
             answer=result.content,
             status="completed",
@@ -88,7 +88,7 @@ def test_doubles_satisfy_the_protocols_statically_and_at_runtime() -> None:
     assert not isinstance(object(), ToolGateway)
     result = asyncio.run(adapter.run(TaskSpec(task_id="dev-01", instruction="hi"), gateway, ctx))
     assert result == AgentResult(
-        answer="echo:{'q': 'hi'}",
+        answer="echo@0:{'q': 'hi'}",
         status="completed",
         tokens=TokenUsage(input=0, output=0, thinking=0),
     )

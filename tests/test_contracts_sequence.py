@@ -43,13 +43,13 @@ class SerialGateway:
     def specs(self) -> Sequence[ToolSpec]:
         return SPECS
 
-    async def call(self, name: str, args: Mapping[str, JsonValue]) -> ToolResult:
+    async def call(self, name: str, args: Mapping[str, JsonValue], *, step: int) -> ToolResult:
         if self._lock is None:
-            return await self._call(name, args)
+            return await self._call(name, args, step)
         async with self._lock:
-            return await self._call(name, args)
+            return await self._call(name, args, step)
 
-    async def _call(self, name: str, args: Mapping[str, JsonValue]) -> ToolResult:
+    async def _call(self, name: str, args: Mapping[str, JsonValue], step: int) -> ToolResult:
         index = self.call_index
         self.call_index += 1
         self.order.append((index, str(args.get("id"))))
@@ -59,7 +59,9 @@ class SerialGateway:
         self.events.append(
             parse_event(
                 json.dumps(
-                    tool_call(tool=name, arguments=dict(args), decision=decision, rule_id=rule)
+                    tool_call(
+                        step=step, tool=name, arguments=dict(args), decision=decision, rule_id=rule
+                    )
                 )
             )
         )
@@ -70,11 +72,11 @@ class SerialGateway:
             if args.get("explode"):
                 raise RuntimeError("tool crashed")
             text = json.dumps({"id": args.get("id")})
-            result = tool_result(raw=text, after_faults=text, delivered=text)
+            result = tool_result(step=step, raw=text, after_faults=text, delivered=text)
             content, is_error = text, False
         except (PermissionError, RuntimeError) as error:
             result = tool_result(
-                raw=None, after_faults=None, delivered=str(error), error=str(error)
+                step=step, raw=None, after_faults=None, delivered=str(error), error=str(error)
             )
             content, is_error = str(error), True
         self.events.append(parse_event(json.dumps(result)))
@@ -87,7 +89,7 @@ def finish(events: list[TrajectoryEvent]) -> list[TrajectoryEvent]:
 
 
 async def overlapping(gateway: ToolGateway, n: int) -> list[ToolResult]:
-    return list(await asyncio.gather(*(gateway.call("slow", {"id": i}) for i in range(n))))
+    return list(await asyncio.gather(*(gateway.call("slow", {"id": i}, step=1) for i in range(n))))
 
 
 def test_double_conforms_to_the_protocol() -> None:
@@ -127,10 +129,10 @@ def test_exceptions_and_blocks_close_their_call() -> None:
     async def run() -> list[ToolResult]:
         return list(
             await asyncio.gather(
-                gateway.call("slow", {"id": 0}),
-                gateway.call("slow", {"id": 1, "explode": True}),
-                gateway.call("forbidden", {"id": 2}),
-                gateway.call("slow", {"id": 3}),
+                gateway.call("slow", {"id": 0}, step=1),
+                gateway.call("slow", {"id": 1, "explode": True}, step=1),
+                gateway.call("forbidden", {"id": 2}, step=1),
+                gateway.call("slow", {"id": 3}, step=1),
             )
         )
 
