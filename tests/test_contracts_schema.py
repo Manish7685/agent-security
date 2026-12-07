@@ -129,6 +129,13 @@ def test_header_constraints_are_in_the_schema() -> None:
     assert (p["block_id"]["minLength"], p["block_id"]["maxLength"]) == (1, 256)
 
 
+def test_footer_requires_episode_duration() -> None:
+    footer = _event_defs()["FooterEvent"]
+    assert "episode_duration_s" in footer["required"]
+    assert footer["properties"]["episode_duration_s"]["type"] == "number"
+    assert footer["properties"]["episode_duration_s"]["minimum"] == 0
+
+
 def test_adapter_schemas() -> None:
     out = schemas()
     status = out["agent_result"]["properties"]["status"]["enum"]

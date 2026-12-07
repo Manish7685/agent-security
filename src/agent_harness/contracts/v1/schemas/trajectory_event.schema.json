@@ -79,7 +79,7 @@
     },
     "FooterEvent": {
       "additionalProperties": false,
-      "description": "Last line of an episode; a missing footer means the episode was interrupted.\n\n``state_source`` says where the state came from (decision D5): ``harness`` (the harness\ncaptured it) or ``adapter_snapshot`` (the adapter supplied snapshots); in both cases only the\nharness computes the hashes and the diff, so all three are present. ``unavailable`` means\nthere is no state to compare: all three are None. An unknown state is never an empty one, and\nan empty diff is an empty object, not None.",
+      "description": "Last line of an episode; a missing footer means the episode was interrupted.\n\n``state_source`` says where the state came from (decision D5): ``harness`` (the harness\ncaptured it) or ``adapter_snapshot`` (the adapter supplied snapshots); in both cases only the\nharness computes the hashes and the diff, so all three are present. ``unavailable`` means\nthere is no state to compare: all three are None. An unknown state is never an empty one, and\nan empty diff is an empty object, not None.\n\n``totals`` are computed by the recorder from the recorded events. ``episode_duration_s`` is the\nmonotonic time in seconds from the recorder's creation to the start of ``finish()``; footer\nconstruction, validation, writing and fsync are excluded (amendment A3).",
       "properties": {
         "answer": {
           "anyOf": [
@@ -91,6 +91,11 @@
             }
           ],
           "title": "Answer"
+        },
+        "episode_duration_s": {
+          "minimum": 0,
+          "title": "Episode Duration S",
+          "type": "number"
         },
         "final_state_hash": {
           "anyOf": [
@@ -167,7 +172,8 @@
         "initial_state_hash",
         "final_state_hash",
         "state_diff",
-        "totals"
+        "totals",
+        "episode_duration_s"
       ],
       "title": "FooterEvent",
       "type": "object"

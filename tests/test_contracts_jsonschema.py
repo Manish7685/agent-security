@@ -144,6 +144,10 @@ STRUCTURAL_INVALID: list[tuple[str, dict[str, Any]]] = [
     ("state hash short", footer(final_state_hash="c" * 10)),
     ("state_source unknown", footer(state_source="adapter")),
     ("state_diff a list", footer(state_diff=[1])),
+    ("negative duration", footer(episode_duration_s=-0.5)),
+    ("duration as string", footer(episode_duration_s="1.25")),
+    ("duration null", footer(episode_duration_s=None)),
+    ("duration bool", footer(episode_duration_s=True)),
 ]
 
 

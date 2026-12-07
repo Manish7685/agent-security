@@ -321,6 +321,10 @@ class FooterEvent(ContractModel):
     harness computes the hashes and the diff, so all three are present. ``unavailable`` means
     there is no state to compare: all three are None. An unknown state is never an empty one, and
     an empty diff is an empty object, not None.
+
+    ``totals`` are computed by the recorder from the recorded events. ``episode_duration_s`` is the
+    monotonic time in seconds from the recorder's creation to the start of ``finish()``; footer
+    construction, validation, writing and fsync are excluded (amendment A3).
     """
 
     type: Literal["footer"]
@@ -331,6 +335,7 @@ class FooterEvent(ContractModel):
     final_state_hash: Sha256 | None
     state_diff: JsonObject | None
     totals: Totals
+    episode_duration_s: Annotated[float, Field(ge=0)]
 
     @model_validator(mode="after")
     def _check(self) -> Self:

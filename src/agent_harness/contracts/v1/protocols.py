@@ -1,10 +1,11 @@
 """Contract v1 protocols (design section 4.2). Interfaces only: no implementation lives here.
 
-``ModelClient``, ``EventSink`` and ``ApprovalPolicy`` are named by section 4.2 but their members are
-not specified there. They are declared without members so ``RunContext`` can be typed; until
-members are added (by the steps that build the client, recorder and approvals), any object
-satisfies them, so type checking cannot catch a wrong object passed for them. Adding members later
-does not break adapters, which only use these objects; the harness implements them.
+``EventSink`` has exactly one member, ``record_llm_call`` (amendment A3). ``ModelClient`` and
+``ApprovalPolicy`` are named by section 4.2 but their members are not specified there. They are
+declared without members so ``RunContext`` can be typed; until members are added (by the steps
+that build the client and approvals), any object satisfies them, so type checking cannot catch a
+wrong object passed for them. Adding members later does not break adapters, which only use these
+objects; the harness implements them.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from agent_harness.contracts.v1.models import (
     AgentInfo,
     AgentResult,
     Limits,
+    LlmCallEvent,
     TaskSpec,
     ToolResult,
     ToolSpec,
@@ -29,7 +31,13 @@ class ModelClient(Protocol):
 
 
 class EventSink(Protocol):
-    """Where an adapter reports its own LLM calls (members not yet specified)."""
+    """Where an adapter reports its own LLM calls (amendment A3).
+
+    The adapter builds each ``LlmCallEvent``, step included; the recorder validates and persists it
+    and raises if it rejects it. Not ``runtime_checkable``: conformance is checked statically.
+    """
+
+    def record_llm_call(self, event: LlmCallEvent) -> None: ...
 
 
 class ApprovalPolicy(Protocol):
@@ -65,7 +73,7 @@ class RunContext(Protocol):
     def model(self) -> ModelClient | None: ...  # harness-owned client (optional to use)
 
     @property
-    def events(self) -> EventSink: ...  # adapter reports its own LLM calls here
+    def events(self) -> EventSink: ...  # adapter reports its own LLM calls: record_llm_call
 
     @property
     def approvals(self) -> ApprovalPolicy: ...  # auto-deny | auto-approve | scripted

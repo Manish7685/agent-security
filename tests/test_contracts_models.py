@@ -263,6 +263,8 @@ def test_non_finite_python_values_are_rejected_everywhere(value: float) -> None:
         ToolResultEvent.model_validate(tool_result(virtual_latency_s=value))
     with pytest.raises(ValidationError, match="provider_latency_s"):
         LlmCallEvent.model_validate(VALID_EVENTS[1] | {"provider_latency_s": value})
+    with pytest.raises(ValidationError, match="episode_duration_s"):
+        FooterEvent.model_validate(footer(episode_duration_s=value))
 
 
 def test_finite_values_serialize_unchanged() -> None:
@@ -556,3 +558,41 @@ def test_state_source_is_required_and_closed() -> None:
 def test_state_diff_must_be_an_object() -> None:
     for bad in ([1], "x", 1):
         invalid(FooterEvent, footer(state_diff=bad), "state_diff")
+
+
+# --- episode duration (amendment A3) --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("value", [0, 0.0, 1.25, 86400.5])
+def test_episode_duration_accepts_non_negative_numbers(value: float) -> None:
+    event = FooterEvent.model_validate_json(json.dumps(footer(episode_duration_s=value)))
+    assert event.episode_duration_s == value
+    assert isinstance(event.episode_duration_s, float)
+
+
+@pytest.mark.parametrize("bad", [-0.001, -1, "1.25", True, None])
+def test_episode_duration_rejects_negative_and_non_numbers(bad: Any) -> None:
+    invalid(FooterEvent, footer(episode_duration_s=bad), "episode_duration_s")
+
+
+def test_episode_duration_is_required() -> None:
+    doc = footer()
+    del doc["episode_duration_s"]
+    invalid(FooterEvent, doc, "episode_duration_s")
+
+
+@pytest.mark.parametrize("literal", NON_FINITE_JSON)
+def test_non_finite_json_episode_duration_is_rejected(literal: str) -> None:
+    line = json.dumps(footer()).replace(
+        '"episode_duration_s": 1.25', f'"episode_duration_s": {literal}'
+    )
+    assert literal in line
+    with pytest.raises(ValidationError, match="episode_duration_s"):
+        parse_event(line)
+
+
+def test_episode_duration_round_trips_exactly() -> None:
+    event = FooterEvent.model_validate_json(json.dumps(footer(episode_duration_s=0.1 + 0.2)))
+    again = FooterEvent.model_validate_json(event.model_dump_json())
+    assert again == event
+    assert again.episode_duration_s == 0.1 + 0.2

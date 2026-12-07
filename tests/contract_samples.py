@@ -102,6 +102,7 @@ def footer(
         "final_state_hash": "c" * 64,
         "state_diff": {"files": {"added": ["x.txt"]}},
         "totals": {"llm_calls": llm_calls, "tool_calls": tool_calls, "tokens": tokens},
+        "episode_duration_s": 1.25,
     }
     return base | changes
 
