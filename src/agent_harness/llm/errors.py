@@ -33,3 +33,8 @@ class ReservationExhausted(ModelFailure):
 
 class ModelRequestFailed(ModelFailure):
     """Any other provider failure of this request."""
+
+
+class ModelTimedOut(ModelFailure):
+    """The episode's wall time ran out while the harness was pacing, backing off or waiting for the
+    provider: infrastructure time, so the episode is re-run rather than scored ``step_limit``."""

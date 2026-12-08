@@ -147,6 +147,8 @@ def run_command(
 def _execute_approved(  # pragma: no cover - sends Gemini requests; never run by tests or CI
     runner: Any, plan: Any, run_dir: Path, approve: list[str], deviation: str | None
 ) -> None:
+    from agent_harness.llm.ledger import LedgerInUse
+
     try:
         state = runner.RunState.open(plan, run_dir, deviation=deviation)
         sandbox = None
@@ -159,11 +161,11 @@ def _execute_approved(  # pragma: no cover - sends Gemini requests; never run by
                 plan,
                 state,
                 approved_blocks=approve,
-                clients=runner.gemini_clients(plan),
+                clients=runner.gemini_clients(plan, approve),
                 sandbox=sandbox,
             )
         )
-    except runner.RunError as exc:
+    except (runner.RunError, LedgerInUse) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(1) from None
     typer.echo(json.dumps({"recorded": outcome.recorded, "stopped": outcome.stopped}))

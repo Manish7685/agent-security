@@ -396,3 +396,142 @@ def test_google_transport_needs_the_key(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.delenv("SEC_GEMINI_API_KEY", raising=False)
     with pytest.raises(ModelConfigError, match="SEC_GEMINI_API_KEY"):
         GoogleGenAITransport()
+
+
+# --- review corrections (A13) ---------------------------------------------------------------------
+
+
+def test_network_errors_are_transient() -> None:
+    import httpx
+
+    from agent_harness.llm.gemini import is_network_error
+
+    assert classify(None, "ConnectError: reset", network=True) == "transient"
+    assert classify(None, "socket closed") == "permanent"  # no evidence it was the network
+    request = httpx.Request("POST", "https://example.invalid")
+    for exc in (
+        httpx.ConnectError("reset", request=request),
+        httpx.ReadTimeout("slow", request=request),
+        TimeoutError(),
+        ConnectionResetError(),
+    ):
+        assert is_network_error(exc), exc
+    wrapped = RuntimeError("sdk wrapper")
+    wrapped.__cause__ = httpx.ConnectError("reset", request=request)
+    assert is_network_error(wrapped) and not is_network_error(ValueError("bad"))
+
+
+def test_google_transport_retries_network_failures_via_the_client(tmp_path: Path) -> None:
+    import httpx
+
+    request = httpx.Request("POST", "https://example.invalid")
+    transport = GoogleGenAITransport(FakeSdkClient(httpx.ConnectError("reset", request=request)))
+    with pytest.raises(ProviderError) as caught:
+        asyncio.run(transport.send(complete_request(REQUEST, model_id="m", seed=1,
+                                                    settings=GenerationSettings())))  # fmt: skip
+    assert caught.value.kind == "transient"
+    SLEPT.clear()
+    client, led = make(tmp_path, FakeTransport(ProviderError("transient", "ConnectError"), OK))
+    assert asyncio.run(client.generate(REQUEST)).text == "hello"
+    assert led.retries_total == 1
+
+
+def test_google_transport_sets_a_request_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    from google import genai
+
+    seen: dict[str, Any] = {}
+
+    class Recorder:
+        def __init__(self, **kwargs: Any) -> None:
+            seen.update(kwargs)
+
+    monkeypatch.setenv("SEC_GEMINI_API_KEY", "synthetic-test-value")
+    monkeypatch.setattr(genai, "Client", Recorder)
+    GoogleGenAITransport(timeout_s=12.5)
+    assert seen["http_options"].timeout == 12500  # milliseconds, per google-genai
+
+
+def test_network_classification_has_no_false_positives_or_negatives() -> None:
+    """A13 follow-up: explicit types only; permanent request errors are never retried."""
+    import socket
+
+    import httpcore
+    import httpx
+
+    from agent_harness.llm.gemini import is_network_error
+
+    request = httpx.Request("GET", "https://example.invalid")
+    response = httpx.Response(404, request=request)
+    permanent = [
+        httpx.InvalidURL("not a url"),
+        httpx.HTTPStatusError("404", request=request, response=response),
+        httpx.UnsupportedProtocol("ftp://", request=request),
+        httpx.LocalProtocolError("bad header", request=request),
+        httpx.ProxyError("proxy refused", request=request),
+        httpx.DecodingError("bad body", request=request),
+        httpcore.UnsupportedProtocol("ftp"),
+        ValueError("bad"),
+        RuntimeError("sdk bug"),
+    ]
+    for exc in permanent:
+        assert not is_network_error(exc), exc
+    transient = [
+        socket.gaierror(socket.EAI_NONAME, "Name or service not known"),  # DNS
+        httpx.ConnectError("[Errno -2] Name or service not known", request=request),
+        httpx.ReadError("reset", request=request),
+        httpx.WriteTimeout("slow", request=request),
+        httpx.PoolTimeout("no connection", request=request),
+        httpx.RemoteProtocolError("server disconnected", request=request),
+        httpcore.ConnectError("refused"),
+        httpcore.ReadTimeout("slow"),
+        ConnectionRefusedError(),
+    ]
+    for exc in transient:
+        assert is_network_error(exc), exc
+
+    def chained(outer: BaseException, inner: BaseException, *, cause: bool) -> BaseException:
+        if cause:
+            outer.__cause__ = inner
+        else:
+            outer.__context__ = inner
+        return outer
+
+    dns = socket.gaierror(socket.EAI_AGAIN, "Temporary failure in name resolution")
+    assert is_network_error(chained(RuntimeError("sdk"), dns, cause=True))  # wrapped DNS failure
+    assert is_network_error(chained(RuntimeError("sdk"), httpcore.ReadTimeout("x"), cause=False))
+    # A permanent error stops the walk, even when the network appears further down the chain.
+    status = httpx.HTTPStatusError("500", request=request, response=response)
+    assert not is_network_error(
+        chained(status, httpx.ConnectError("x", request=request), cause=True)
+    )
+    assert not is_network_error(chained(RuntimeError("sdk"), httpx.InvalidURL("x"), cause=True))
+    loop = RuntimeError("a")
+    loop.__context__ = RuntimeError("b")
+    loop.__context__.__context__ = loop  # a cycle terminates
+    assert not is_network_error(loop)
+
+
+def test_google_transport_does_not_retry_permanent_request_errors() -> None:
+    import httpx
+
+    for exc in (httpx.InvalidURL("not a url"), httpx.UnsupportedProtocol("ftp://x")):
+        transport = GoogleGenAITransport(FakeSdkClient(exc))
+        body = complete_request(REQUEST, model_id="m", seed=1, settings=GenerationSettings())
+        with pytest.raises(ProviderError) as caught:
+            asyncio.run(transport.send(body))
+        assert caught.value.kind == "permanent", exc
+
+
+def test_google_transport_keeps_no_raw_sdk_exception() -> None:
+    """A13: the raw SDK exception is neither the cause nor the context of the raised error."""
+    import traceback
+
+    secret = "synthetic-secret-value-not-a-key"  # noqa: S105 - synthetic
+    raw = RuntimeError(f"upstream said {secret}")
+    transport = GoogleGenAITransport(FakeSdkClient(raw), secret=secret)
+    body = complete_request(REQUEST, model_id="m", seed=1, settings=GenerationSettings())
+    with pytest.raises(ProviderError) as caught:
+        asyncio.run(transport.send(body))
+    error = caught.value
+    assert error.__cause__ is None and error.__context__ is None
+    assert secret not in "".join(traceback.format_exception(error)) and "[REDACTED]" in str(error)

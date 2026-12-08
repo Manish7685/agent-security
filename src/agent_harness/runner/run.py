@@ -457,6 +457,24 @@ class RunOutcome:
     stopped: str | None  # why the run stopped early, if it did
 
 
+def _trajectory_path(run_dir: Path, episode_id: str, attempt: int) -> Path:
+    return run_dir / "trajectories" / f"{_SAFE.sub('_', episode_id)}.a{attempt}.jsonl"
+
+
+def _next_attempt(state: RunState, run_dir: Path, episode_id: str) -> tuple[int, Path]:
+    """The next attempt number and its path. A file left by a process that died before recording
+    its outcome is recorded as ``interrupted`` (kept, never counted; section 4.3, A3, A13)."""
+    attempt = max((a["attempt"] for a in state.attempts(episode_id)), default=0) + 1
+    path = _trajectory_path(run_dir, episode_id, attempt)
+    while path.exists():
+        rel = path.relative_to(run_dir).as_posix()
+        state.add_attempt(episode_id, {"attempt": attempt, "path": rel, "outcome": "interrupted"})
+        attempt += 1
+        path = _trajectory_path(run_dir, episode_id, attempt)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return attempt, path
+
+
 async def execute(
     plan: RunPlan,
     state: RunState,
@@ -476,9 +494,7 @@ async def execute(
     for episode in plan.episodes:
         if episode.block_id not in approved or state.recorded(episode.episode_id):
             continue
-        attempt = len(state.attempts(episode.episode_id)) + 1
-        path = run_dir / "trajectories" / f"{_SAFE.sub('_', episode.episode_id)}.a{attempt}.jsonl"
-        path.parent.mkdir(parents=True, exist_ok=True)
+        attempt, path = _next_attempt(state, run_dir, episode.episode_id)
         header = plan.header(episode)
         plan.check_episode(header)
         adapter = agents(episode.agent, episode.model)
@@ -510,8 +526,9 @@ async def execute(
     return RunOutcome(recorded, None)
 
 
-def gemini_clients(plan: RunPlan) -> ClientFactory:
-    """Real Gemini clients: one transport (it reads the key), one ledger and pacer per model."""
+def gemini_clients(plan: RunPlan, approved_blocks: Iterable[str]) -> ClientFactory:
+    """Real Gemini clients: one transport (it reads the key), one ledger and pacer per model of
+    the approved blocks; other models' ledgers are left alone (A13)."""
     from agent_harness.llm.cache import ResponseCache
     from agent_harness.llm.gemini import (
         GeminiModelClient,
@@ -528,22 +545,27 @@ def gemini_clients(plan: RunPlan) -> ClientFactory:
         max_output_tokens=config.generation.max_output_tokens,
         thinking_level=config.generation.thinking_level,
     )
+    # Opened before any episode, so a ledger held by another process (LedgerInUse) stops the run
+    # before anything is sent. Each stays open, and locked, for the life of the process.
     ledgers: dict[str, QuotaLedger] = {}
-    pacers: dict[str, Pacer] = {}
+    approved = set(approved_blocks)
+    unknown = approved - set(config.blocks)
+    if unknown:
+        raise RunError(f"approved block(s) not in the plan: {sorted(unknown)}")
+    for model in sorted({config.blocks[b].model for b in approved}):
+        caps = config.quota[model]
+        ledgers[model] = QuotaLedger(
+            Path(config.output_dir) / "quota" / f"{_SAFE.sub('_', model)}.json",
+            model=model,
+            daily_cap=caps.daily_cap,
+            attempt_cap=caps.attempt_cap,
+            retry_cap=caps.retry_cap,
+            budget=caps.budget,
+        )
+    pacers = {model: Pacer(rpm=config.rpm) for model in ledgers}
 
     def make(episode: EpisodePlan) -> ModelClient:
         model = episode.model
-        if model not in ledgers:
-            caps = config.quota[model]
-            ledgers[model] = QuotaLedger(
-                Path(config.output_dir) / "quota" / f"{_SAFE.sub('_', model)}.json",
-                model=model,
-                daily_cap=caps.daily_cap,
-                attempt_cap=caps.attempt_cap,
-                retry_cap=caps.retry_cap,
-                budget=caps.budget,
-            )
-            pacers[model] = Pacer(rpm=config.rpm)
         return GeminiModelClient(
             model_id=model,
             task_id=episode.task_id,

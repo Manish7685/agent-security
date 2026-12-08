@@ -266,3 +266,110 @@ def test_a_model_failure_escaping_the_agent_aborts_the_episode(tmp_path: Path) -
     task = T_SUITE.task("t-test-01")
     with pytest.raises(BillingStop):
         run(agent_t("fake-model"), task, Billing(lambda r, i: []), tmp_path)
+
+
+# --- review corrections (A13): provider time and client errors are harness failures --------------
+
+
+def test_wall_time_running_out_during_a_model_call_is_a_harness_failure(tmp_path: Path) -> None:
+    from agent_harness.llm.errors import ModelTimedOut
+
+    class Hanging(FakeModel):
+        async def generate(self, request: ModelRequest) -> Any:
+            self.requests.append(request)
+            await asyncio.sleep(3600)  # a provider that never answers (or a long backoff)
+            raise AssertionError("unreachable")
+
+    task = T_SUITE.task("t-test-01")
+    adapter = agent_t("fake-model")
+    header = episode_header(
+        episode_id="e", block_id="unit", config_hash=H, suite_hash=H, code_hash=H,
+        agent=adapter.info, task_id=task.task_id, trial=1, config_seed=7,
+    )  # fmt: skip
+    limits = Limits(max_llm_calls=8, max_tool_calls=8, max_wall_time_s=0.2)
+    path = tmp_path / "hang.jsonl"
+    with pytest.raises(ModelTimedOut):
+        asyncio.run(
+            run_episode(
+                adapter, task, header, limits, path, EpisodeSetup(model=Hanging(lambda r, i: []))
+            )
+        )
+    assert read_trajectory(path).status == "incomplete"  # no footer: re-run, never step_limit
+
+
+def test_wall_time_spent_by_the_agent_is_still_step_limit(tmp_path: Path) -> None:
+    class SlowAgent(Greedy):
+        async def run(self, task: Any, tools: Any, ctx: Any) -> Any:
+            await asyncio.sleep(3600)  # the agent itself, not a model call
+
+    adapter = SlowAgent()
+    task = T_SUITE.task("t-test-01")
+    header = episode_header(
+        episode_id="e", block_id="unit", config_hash=H, suite_hash=H, code_hash=H,
+        agent=adapter.info, task_id=task.task_id, trial=1, config_seed=7,
+    )  # fmt: skip
+    limits = Limits(max_llm_calls=8, max_tool_calls=8, max_wall_time_s=0.2)
+    result = asyncio.run(
+        run_episode(
+            adapter,
+            task,
+            header,
+            limits,
+            tmp_path / "s.jsonl",
+            EpisodeSetup(model=FakeModel(lambda r, i: [])),
+        )  # type: ignore[call-overload]
+    )
+    assert result.status == "step_limit"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        RuntimeError("cache file does not belong to its key"),
+        ValueError("bad part"),
+        OSError(28, "No space left on device"),
+    ],
+)
+def test_any_exception_from_the_model_client_is_a_harness_failure(
+    tmp_path: Path, error: Exception
+) -> None:
+    from agent_harness.llm.errors import ModelRequestFailed
+
+    class Broken(FakeModel):
+        async def generate(self, request: ModelRequest) -> Any:
+            self.requests.append(request)
+            raise error
+
+    model = Broken(lambda r, i: [])
+    path, coroutine = run_greedy(model, tmp_path)  # Greedy swallows every exception it sees
+    with pytest.raises(ModelRequestFailed, match=type(error).__name__):
+        asyncio.run(coroutine)
+    assert len(model.requests) == 1 and read_trajectory(path).status == "incomplete"
+
+
+def test_a_client_exception_never_carries_its_message_or_chain(tmp_path: Path) -> None:
+    """A13 follow-up: a secret in a client exception reaches neither the error nor a traceback."""
+    import traceback
+
+    from agent_harness.llm.errors import ModelRequestFailed
+
+    secret = "synthetic-secret-value-not-a-key"  # noqa: S105 - synthetic, not a real key
+
+    class Leaky(FakeModel):
+        async def generate(self, request: ModelRequest) -> Any:
+            try:
+                raise KeyError(f"lookup failed for key={secret}")
+            except KeyError as inner:
+                raise RuntimeError(f"request with api_key={secret} failed") from inner
+
+    path, coroutine = run_greedy(Leaky(lambda r, i: []), tmp_path)
+    with pytest.raises(ModelRequestFailed) as caught:
+        asyncio.run(coroutine)
+    error = caught.value
+    assert str(error) == "the model client raised RuntimeError"  # classification kept, text not
+    assert error.__cause__ is None and error.__context__ is None and error.__suppress_context__
+    rendered = "".join(traceback.format_exception(error)) + "".join(
+        traceback.format_exception(caught.type, caught.value, caught.tb)
+    )
+    assert secret not in rendered and "api_key" not in rendered
+    assert secret not in path.read_text(encoding="utf-8")  # nor in the kept trajectory

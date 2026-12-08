@@ -26,10 +26,12 @@ import asyncio
 import base64
 import json
 import re
+import socket
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
+from functools import cache
 from typing import Any, Final, Literal, Protocol
 
 from pydantic import JsonValue
@@ -276,8 +278,14 @@ class GeminiModelClient:
 # --- the Google transport -------------------------------------------------------------------------
 
 
-def classify(code: int | None, text: str) -> FailureKind:
-    """SQL's classification: a 429 first (its message mentions billing), then billing wording."""
+def classify(code: int | None, text: str, *, network: bool = False) -> FailureKind:
+    """SQL's classification: a 429 first (its message mentions billing), then billing wording.
+
+    A failure with no HTTP status that came from the network layer (connection reset, DNS,
+    timeout) is transient: section 5.1 re-runs network failures like 429 and 5xx.
+    """
+    if code is None and network:
+        return "transient"
     if code == 429 and "PerDay" in text:
         return "daily_quota"
     if code == 429:
@@ -289,6 +297,71 @@ def classify(code: int | None, text: str) -> FailureKind:
     if code in FATAL_CODES:
         return "fatal"
     return "permanent"
+
+
+@cache
+def _network_types() -> tuple[tuple[type[BaseException], ...], tuple[type[BaseException], ...]]:
+    """(transient, permanent) exception types of the network layer, explicit, never by module.
+
+    Transient: timeouts, connection and socket errors, DNS failures (``socket.gaierror``) and a
+    server that dropped the connection. Permanent and never retried: a bad URL or scheme, a
+    request the client could not build, an HTTP status error, a proxy misconfiguration. The HTTP
+    libraries are optional (they come with the ``gemini`` extra), so each is imported if present.
+    """
+    transient: list[type[BaseException]] = [TimeoutError, ConnectionError, socket.gaierror]
+    permanent: list[type[BaseException]] = []
+    try:
+        import httpx
+
+        transient += [httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError]
+        permanent += [
+            httpx.InvalidURL,
+            httpx.HTTPStatusError,
+            httpx.UnsupportedProtocol,
+            httpx.LocalProtocolError,
+            httpx.ProxyError,
+        ]
+    except ImportError:  # pragma: no cover - present whenever google-genai is
+        pass
+    try:
+        import httpcore
+
+        transient += [
+            httpcore.TimeoutException,
+            httpcore.NetworkError,
+            httpcore.RemoteProtocolError,
+        ]
+        permanent += [
+            httpcore.UnsupportedProtocol,
+            httpcore.LocalProtocolError,
+            httpcore.ProxyError,
+        ]
+    except ImportError:  # pragma: no cover - present whenever google-genai is
+        pass
+    try:
+        import aiohttp  # type: ignore[import-not-found, unused-ignore]
+
+        transient += [aiohttp.ClientConnectionError]
+        permanent += [aiohttp.InvalidURL]
+    except ImportError:  # optional transport of google-genai; not installed here
+        pass
+    return tuple(transient), tuple(permanent)
+
+
+def is_network_error(exc: BaseException) -> bool:
+    """A transient network failure: an explicit transport, timeout or DNS error anywhere in the
+    chain (``__cause__``, then ``__context__``), unless a permanent error comes first."""
+    transient, permanent = _network_types()
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, permanent):
+            return False
+        if isinstance(current, transient):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
 
 
 def retry_delay_s(text: str) -> float | None:
@@ -363,10 +436,15 @@ def sdk_arguments(request: Mapping[str, Any]) -> dict[str, Any]:
     return {"model": request["model"], "contents": contents, "config": config}
 
 
+REQUEST_TIMEOUT_S: Final = 60.0  # per HTTP request; a timeout is a transient failure (A13)
+
+
 class GoogleGenAITransport:
     """Sends through ``google-genai``. Building it reads the key; nothing else here does."""
 
-    def __init__(self, client: Any = None, *, secret: str | None = None) -> None:
+    def __init__(
+        self, client: Any = None, *, secret: str | None = None, timeout_s: float = REQUEST_TIMEOUT_S
+    ) -> None:
         if client is None:
             from agent_harness.settings import Secrets
 
@@ -374,9 +452,12 @@ class GoogleGenAITransport:
             if key is None:
                 raise ModelConfigError("SEC_GEMINI_API_KEY is not set")
             from google import genai
+            from google.genai import types
 
             secret = key.get_secret_value()
-            client = genai.Client(api_key=secret)
+            client = genai.Client(
+                api_key=secret, http_options=types.HttpOptions(timeout=int(timeout_s * 1000))
+            )
         self._client = client
         self._secret = secret
 
@@ -390,7 +471,11 @@ class GoogleGenAITransport:
             code = getattr(exc, "code", None)
             details = getattr(exc, "details", None)
             text = self._scrub(f"{type(exc).__name__}: {exc} {details}")
-            raise ProviderError(
-                classify(code if isinstance(code, int) else None, text), text, retry_delay_s(text)
-            ) from None
-        return parse_sdk_response(response)
+            status = code if isinstance(code, int) else None
+            error = ProviderError(
+                classify(status, text, network=is_network_error(exc)), text, retry_delay_s(text)
+            )
+        else:
+            return parse_sdk_response(response)
+        # Raised after the except block, so the raw SDK exception is not kept as __context__ (A13).
+        raise error from None

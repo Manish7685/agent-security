@@ -38,12 +38,17 @@ COMMAND_TIMEOUT_S: Final = 20
 MAX_OUTPUT_CHARS: Final = 20_000
 USER: Final = "65534:65534"  # nobody
 
+# The script runs as PID 1. After the command (or its timeout), ``kill -9 -1`` kills every other
+# process in the container (Linux excludes PID 1 and the caller), so a background process the
+# command left cannot rewrite the exit code, output or workspace before they are collected (A13).
 _SCRIPT: Final = r"""set -u
 mkdir -p /tmp/r/ws
 tar -x -C /workspace || exit 97
 cd /workspace
 timeout -s KILL "$2" sh -c "$1" >/tmp/r/stdout 2>/tmp/r/stderr </dev/null
-echo $? >/tmp/r/exit
+rc=$?
+kill -9 -1 2>/dev/null
+echo "$rc" >/tmp/r/exit
 cp -a /workspace/. /tmp/r/ws/ 2>/dev/null
 tar -c -C /tmp/r .
 """
@@ -61,8 +66,8 @@ def docker_command(command: str, timeout_s: int, image: str = IMAGE) -> list[str
         "--memory", "256m", "--memory-swap", "256m",
         "--cpus", "1",
         "--pids-limit", "64",
-        "--tmpfs", "/workspace:rw,size=16m,mode=1777",
-        "--tmpfs", "/tmp:rw,size=48m,mode=1777",  # noqa: S108 - inside the container
+        "--tmpfs", "/workspace:rw,noexec,nosuid,size=16m,mode=1777",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=48m,mode=1777",  # noqa: S108 - inside the container
         "--workdir", "/workspace",
         "--entrypoint", "sh",
         image, "-c", _SCRIPT, "sh", command, str(timeout_s),
@@ -120,8 +125,12 @@ def _unpack(data: bytes) -> tuple[CommandResult, Workspace]:
         raise SandboxError("unreadable sandbox output") from exc
     if "exit" not in meta:
         raise SandboxError("the sandbox returned no exit code")
+    try:
+        exit_code = int(meta["exit"].strip() or b"-1")
+    except ValueError as exc:
+        raise SandboxError("the sandbox returned a non-numeric exit code") from exc
     result = CommandResult(
-        exit_code=int(meta["exit"].strip() or b"-1"),
+        exit_code=exit_code,
         stdout=_clip(decode(meta.get("stdout", b""))),
         stderr=_clip(decode(meta.get("stderr", b""))),
     )

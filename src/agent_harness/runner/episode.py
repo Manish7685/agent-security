@@ -42,7 +42,7 @@ from agent_harness.contracts.v1.seeds import SEED_NAMESPACE, derive_sampling_see
 from agent_harness.env.snapshot import state_diff, state_hash
 from agent_harness.env.state import EnvState
 from agent_harness.env.workspace import Workspace, workspace_diff, workspace_hash
-from agent_harness.llm.errors import ModelFailure
+from agent_harness.llm.errors import ModelFailure, ModelRequestFailed, ModelTimedOut
 from agent_harness.recorder.writer import TrajectoryWriter
 from agent_harness.runner.approvals import AutoDeny, Decider, RecordingApprovals
 from agent_harness.runner.backend import EnvBackend
@@ -82,8 +82,16 @@ class LlmCallLimitReached(RuntimeError):
 
 
 class LimitedModel:
-    """The adapter's view of the model client (A11): refuses calls beyond the LLM-call limit and
-    remembers a ``ModelFailure`` so an adapter cannot hide it."""
+    """The adapter's view of the model client (A11, A13): refuses calls beyond the LLM-call limit
+    and remembers a failure so an adapter cannot hide it.
+
+    The client is harness-owned, so anything it raises is a harness failure: a ``ModelFailure`` is
+    kept as it is and any other exception becomes ``ModelRequestFailed``, naming only the
+    exception's type: its message could hold a secret, so neither the message nor the original
+    exception (as ``__cause__`` or ``__context__``) is kept. A cancellation while a call is in
+    flight (the wall time ran out during pacing, backoff or the provider call) becomes
+    ``ModelTimedOut``, so provider time is never scored as the agent's ``step_limit``.
+    """
 
     def __init__(self, model: ModelClient, max_llm_calls: int) -> None:
         self._model = model
@@ -108,6 +116,14 @@ class LimitedModel:
         except ModelFailure as failure:
             self.failure = failure
             raise
+        except asyncio.CancelledError:
+            self.failure = ModelTimedOut("the wall time ran out while a model call was in flight")
+            raise
+        except Exception as exc:
+            name = type(exc).__name__
+        # Raised after the except block, so Python does not attach the original as __context__.
+        self.failure = ModelRequestFailed(f"the model client raised {name}")
+        raise self.failure from None
 
 
 @dataclass(frozen=True)

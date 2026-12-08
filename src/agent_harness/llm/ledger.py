@@ -22,18 +22,24 @@ midnight Pacific time"). On top of SQL's design it adds what section 7.4 require
   request can be measured (I-19). No token budget is enforced: I-19 is the owner's decision.
 
 No API key and no request content is ever stored.
+
+**One process at a time (A13).** A ledger holds an exclusive OS lock on ``<ledger>.lock`` from
+construction until ``close()`` (or process exit, which releases it even after a crash), and reads
+the file only when it is opened. A second ledger on the same file, in this or another process,
+fails with ``LedgerInUse`` instead of silently overwriting the first one's attempts.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
-from typing import Any, Final
+from typing import IO, Any, Final, Self
 from zoneinfo import ZoneInfo
 
 from agent_harness.llm.errors import BillingStop, QuotaExhausted, ReservationExhausted
@@ -46,6 +52,34 @@ def pacific() -> ZoneInfo:
 
 
 LEDGER_FORMAT: Final = "agent-harness/quota-ledger/v1"
+
+
+class LedgerInUse(RuntimeError):
+    """Another ledger, in this process or another, has this file open."""
+
+
+class LedgerClosed(RuntimeError):
+    """The ledger was closed: its lock is released, so it must not change the file any more."""
+
+
+def _lock(path: Path) -> IO[bytes]:
+    """Exclusive, non-blocking lock released by the OS when the process ends."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = path.open("a+b")
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        raise LedgerInUse(f"{path} is held by another ledger; run one process at a time") from None
+    return handle
 
 
 def quota_day(now: datetime) -> str:
@@ -99,14 +133,36 @@ class QuotaLedger:
         self._pairs: dict[str, dict[str, Any]] = {}
         self._exhausted_until: str | None = None
         self._billing_stop: str | None = None
-        if path.is_file():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if data.get("format") != LEDGER_FORMAT or data.get("model") != model:
-                raise ValueError("this ledger file belongs to another format or model")
-            self._attempts = list(data["attempts"])
-            self._pairs = dict(data["pairs"])
-            self._exhausted_until = data["exhausted_until"]
-            self._billing_stop = data["billing_stop"]
+        self._lock: IO[bytes] | None = _lock(path.with_name(path.name + ".lock"))
+        try:
+            if path.is_file():
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if data.get("format") != LEDGER_FORMAT or data.get("model") != model:
+                    raise ValueError("this ledger file belongs to another format or model")
+                self._attempts = list(data["attempts"])
+                self._pairs = dict(data["pairs"])
+                self._exhausted_until = data["exhausted_until"]
+                self._billing_stop = data["billing_stop"]
+        except BaseException:
+            self.close()
+            raise
+
+    def _open(self) -> None:
+        if self._lock is None:
+            raise LedgerClosed(f"{self.path}: the ledger is closed")
+
+    def close(self) -> None:
+        """Release the lock. Every later change (attempt, tokens, stop, pair) raises
+        ``LedgerClosed``, since another process may hold the file by then."""
+        if self._lock is not None:
+            self._lock.close()
+            self._lock = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
 
     # --- reading ----------------------------------------------------------------------------------
 
@@ -194,6 +250,7 @@ class QuotaLedger:
     def start_pair(
         self, pair_id: str, reserve: int, retries: int, *, rpm: int, margin_s: float = 120.0
     ) -> None:
+        self._open()
         problem = self.pair_start_problem(reserve, retries, rpm=rpm, margin_s=margin_s)
         if problem is not None:
             raise QuotaExhausted(f"pair {pair_id} deferred: {problem}")
@@ -208,6 +265,7 @@ class QuotaLedger:
 
     def finish_pair(self, pair_id: str) -> None:
         """Release the reservation (unused attempts and retries return to the day)."""
+        self._open()
         if pair_id not in self._pairs:
             raise KeyError(pair_id)
         del self._pairs[pair_id]
@@ -217,6 +275,7 @@ class QuotaLedger:
 
     def begin_attempt(self, *, retry: bool, pair_id: str | None) -> int:
         """Record one attempt before it is sent and return its index; raise if it must not go."""
+        self._open()
         self._stopped()
         if pair_id is None:
             if self._pairs:
@@ -249,6 +308,7 @@ class QuotaLedger:
         return len(self._attempts) - 1
 
     def set_tokens(self, index: int, tokens: int) -> None:
+        self._open()
         if tokens < 0:
             raise ValueError("tokens must be >= 0")
         self._attempts[index]["tokens"] = tokens
@@ -256,14 +316,17 @@ class QuotaLedger:
 
     def mark_exhausted(self) -> None:
         """The provider reported the daily quota used up: block until the next Pacific midnight."""
+        self._open()
         self._exhausted_until = next_pacific_midnight(self._now()).isoformat()
         self._save()
 
     def mark_billing(self) -> None:
+        self._open()
         self._billing_stop = self._now().isoformat()
         self._save()
 
     def _save(self) -> None:
+        self._open()
         write_json_atomic(
             self.path,
             {

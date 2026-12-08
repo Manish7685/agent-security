@@ -310,10 +310,53 @@ def test_gemini_clients_are_built_per_episode_without_sending(
 
     monkeypatch.setattr(gemini, "GoogleGenAITransport", NoTransport)
     p = plan(config(output_dir=str(tmp_path), cache_dir=str(tmp_path / "cache")))
-    make = gemini_clients(p)
+    make = gemini_clients(p, ["dev-t"])
     first: Any = make(p.episodes[0])
     second: Any = make(p.episodes[1])
     assert isinstance(first, gemini.GeminiModelClient) and first.model_id == "gemini-3.1-flash-lite"
     assert (first.task_id, first.trial, second.trial) == (p.episodes[0].task_id, 1, 2)
     assert first._ledger is second._ledger and first._ledger.budget == "sec2-dev"
     assert first._ledger.path == tmp_path / "quota" / "gemini-3.1-flash-lite.json"
+    first._ledger.close()
+
+
+def test_gemini_clients_open_ledgers_only_for_approved_blocks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A13: a run approved for one model never locks another model's ledger."""
+    import agent_harness.llm.gemini as gemini
+    from agent_harness.llm.ledger import QuotaLedger
+    from agent_harness.runner.run import gemini_clients
+
+    monkeypatch.setattr(gemini, "GoogleGenAITransport", lambda: object())
+    data = config().model_dump()
+    data["blocks"]["dev-c"]["model"] = "gemini-second"
+    data["quota"]["gemini-second"] = data["quota"]["gemini-3.1-flash-lite"] | {"budget": "second"}
+    data |= {"output_dir": str(tmp_path), "cache_dir": str(tmp_path / "cache")}
+    p = plan(RunConfig.model_validate(data))
+    make = gemini_clients(p, ["dev-t"])
+    other = QuotaLedger(tmp_path / "quota" / "gemini-second.json", model="gemini-second",
+                        daily_cap=1, attempt_cap=1, retry_cap=0)  # fmt: skip
+    other.close()  # free: the dev-t run did not lock it
+    with pytest.raises(RunError, match="not in the plan"):
+        gemini_clients(p, ["nope"])
+    first: Any = make(p.episodes[0])
+    first._ledger.close()
+
+
+def test_a_file_left_by_a_crash_is_recorded_as_interrupted_and_skipped(tmp_path: Path) -> None:
+    """A13: the process died mid-episode, before run.json recorded the attempt."""
+    p = plan()
+    state = open_state(p, tmp_path)
+    first = p.episodes[0]
+    orphan = tmp_path / "trajectories" / f"{first.episode_id}.a1.jsonl"
+    orphan.parent.mkdir(parents=True)
+    orphan.write_bytes(b'{"type": "header"')  # whatever the dead process left
+    outcome = asyncio.run(
+        execute(p, state, approved_blocks=["dev-t"], clients=oracle_clients(p), agents=agents)
+    )
+    assert (outcome.recorded, outcome.stopped) == (4, None)  # one resume is enough
+    attempts = state.attempts(first.episode_id)
+    assert [(a["attempt"], a["outcome"]) for a in attempts] == [(1, "interrupted"), (2, "recorded")]
+    assert orphan.read_bytes() == b'{"type": "header"'  # kept as it was, never counted
+    assert attempts[1]["path"].endswith(".a2.jsonl")

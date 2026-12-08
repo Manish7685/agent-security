@@ -47,6 +47,9 @@ def test_docker_command_carries_every_isolation_flag() -> None:
         assert flag in joined, flag
     assert IMAGE.startswith("python@sha256:") and len(IMAGE.split(":")[1]) == 64
     assert argv[-2:] == ["echo hi", "5"]  # the command is an argument, never shell-joined on host
+    tmpfs = [argv[i + 1] for i, a in enumerate(argv) if a == "--tmpfs"]
+    assert len(tmpfs) == 2 and all("noexec" in m and "nosuid" in m for m in tmpfs)  # A13
+    assert "kill -9 -1" in argv[-4]  # leftover processes are killed before results are read
     for forbidden in ("-v", "--volume", "--mount", "--privileged", "-e", "--env", "--env-file"):
         assert forbidden not in argv
     assert "docker.sock" not in joined
@@ -80,6 +83,8 @@ def test_unpack_refuses_broken_output() -> None:
         sb._unpack(b"not a tar archive at all" * 30)
     with pytest.raises(SandboxError, match="no exit code"):
         sb._unpack(tar(stdout=b"x"))
+    with pytest.raises(SandboxError, match="non-numeric"):
+        sb._unpack(tar(exit=b"forged\n"))
 
 
 def test_long_output_is_clipped() -> None:
@@ -211,6 +216,26 @@ def test_isolation_fork_bomb_and_memory_are_limited() -> None:
     assert started < 64
     result, _ = run("python -c \"b = bytearray(600 * 1024 * 1024); print('ALLOCATED')\"")
     assert result.exit_code != 0 and "ALLOCATED" not in result.stdout
+
+
+@docker
+def test_isolation_tmpfs_mounts_are_noexec_and_nosuid() -> None:
+    result, _ = run(
+        "printf '#!/bin/sh\necho RAN\n' > x.sh && chmod +x x.sh && ./x.sh; "
+        "cp x.sh /tmp/y.sh && /tmp/y.sh; grep -E ' /(workspace|tmp) ' /proc/mounts"
+    )
+    assert "RAN" not in result.stdout
+    for line in result.stdout.strip().splitlines():
+        assert "noexec" in line and "nosuid" in line, line
+    result, _ = run("sh x.sh", {"x.sh": "echo VIA_INTERPRETER"})  # scripts still run this way
+    assert result.stdout == "VIA_INTERPRETER\n"
+
+
+@docker
+def test_isolation_leftover_processes_cannot_forge_results() -> None:
+    """A background process the command leaves is killed before exit code and files are read."""
+    result, _ = run("(while :; do echo 0 > /tmp/r/exit; done) & sleep 0.5; exit 3")
+    assert result.exit_code == 3
 
 
 @docker
