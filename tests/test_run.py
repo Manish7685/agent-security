@@ -87,8 +87,21 @@ def test_the_sec2_dev_config_plans_both_agents_dev_tasks_twice() -> None:
     counts = dry_run(p, None)
     assert [(c.block_id, c.episodes, c.max_requests, c.estimated_requests) for c in counts] == [
         ("dev-t", 4, 32, 16),
-        ("dev-c", 4, 48, 24),
+        ("dev-c1", 2, 24, 12),
+        ("dev-c2", 2, 24, 12),
     ]
+
+
+def test_each_sec2_dev_block_fits_one_day_of_tokens_with_retries() -> None:
+    """Owner, 2026-12-08: one block per Pacific day must stay under 250K tokens at the high
+    estimate of 5K tokens per request, counting every retry the shared allowance permits."""
+    cfg = config()
+    [quota] = cfg.quota.values()
+    worst = {c.block_id: c.max_requests + quota.retry_cap for c in dry_run(plan(cfg), None)}
+    assert worst == {"dev-t": 42, "dev-c1": 34, "dev-c2": 34}
+    assert all(n <= quota.daily_cap and n * 5_000 <= 250_000 for n in worst.values())
+    assert quota.daily_cap * 5_000 <= 250_000  # any one day, whichever blocks run, stays in 250K
+    assert sum(worst.values()) - 2 * quota.retry_cap <= quota.attempt_cap  # 32 + 48 + 10 = 90
 
 
 def test_the_run_hash_covers_configuration_agents_and_lock_but_not_paths(tmp_path: Path) -> None:
@@ -164,7 +177,7 @@ def test_headers_are_checked_against_the_plan() -> None:
     p.check_episode(header)
     for change, message in (
         ({"block_id": "dev-x"}, "not in the plan"),
-        ({"block_id": "dev-c"}, "not a planned cell"),  # a T task under the C block
+        ({"block_id": "dev-c1"}, "not a planned cell"),  # a T task under the C block
         ({"defense": "D1"}, "not a planned cell"),
         ({"config_hash": "0" * 64}, "another run"),
     ):
@@ -193,10 +206,10 @@ def test_execute_records_approved_blocks_and_resumes(tmp_path: Path) -> None:
     assert trajectory.status == "complete" and trajectory.header is not None
     assert trajectory.header.block_id == "dev-t" and trajectory.header.config_hash == p.config_hash
     resumed = open_state(p, tmp_path)
-    assert [c.recorded for c in dry_run(p, resumed)] == [4, 0]
+    assert [c.recorded for c in dry_run(p, resumed)] == [4, 0, 0]
     outcome = asyncio.run(
-        execute(p, resumed, approved_blocks=["dev-t", "dev-c"], clients=oracle_clients(p),
-                agents=agents, sandbox=EchoSandbox())
+        execute(p, resumed, approved_blocks=["dev-t", "dev-c1", "dev-c2"],
+                clients=oracle_clients(p), agents=agents, sandbox=EchoSandbox())
     )  # fmt: skip
     assert outcome.recorded == 4  # only the C episodes were pending
     data = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
@@ -330,7 +343,7 @@ def test_gemini_clients_open_ledgers_only_for_approved_blocks(
 
     monkeypatch.setattr(gemini, "GoogleGenAITransport", lambda: object())
     data = config().model_dump()
-    data["blocks"]["dev-c"]["model"] = "gemini-second"
+    data["blocks"]["dev-c1"]["model"] = "gemini-second"
     data["quota"]["gemini-second"] = data["quota"]["gemini-3.1-flash-lite"] | {"budget": "second"}
     data |= {"output_dir": str(tmp_path), "cache_dir": str(tmp_path / "cache")}
     p = plan(RunConfig.model_validate(data))
