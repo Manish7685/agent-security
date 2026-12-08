@@ -19,7 +19,20 @@ midnight Pacific time"). On top of SQL's design it adds what section 7.4 require
 * **Stops.** A provider daily 429 blocks until the next Pacific midnight; a billing signal blocks
   forever (only a person can clear it, by editing the file).
 * **Tokens.** Each attempt's provider-reported token total is stored when known, so tokens per
-  request can be measured (I-19). No token budget is enforced: I-19 is the owner's decision.
+  request can be measured (I-19).
+* **Token admission control (I-19, owner's design of 2026-12-08).** With a ``token_ceiling`` (the
+  runner uses 225,000), work is admitted only while the Pacific day's counted tokens plus the
+  remaining open reservations plus the new reservation fit under the ceiling. An episode reserves
+  ``requests x per_request`` tokens before it starts (``reserve_tokens``); a pair reserves R x
+  per_request in the same write as its request reservation (``start_pair``). Each attempt is tagged
+  with its reservation and planning figure; it counts at its provider-reported total, or at the
+  planning figure while that total is unknown (in flight, or A14: a count unreported and no total),
+  never at zero by assumption. ``release_tokens`` (``finish_pair`` for a pair) releases the unused
+  part and reports any overrun; an episode is never cut off mid-way for using more than it
+  reserved. A reservation left open by a crashed process is reconciled with its recorded attempts
+  when the ledger is next opened (a pair's stays while the pair does). This is admission control,
+  not a hard cap: a request's size is known only after it is sent, so a day can pass the ceiling,
+  and the provider's daily 429 remains the final stop.
 
 No API key and no request content is ever stored.
 
@@ -60,6 +73,17 @@ class LedgerInUse(RuntimeError):
 
 class LedgerClosed(RuntimeError):
     """The ledger was closed: its lock is released, so it must not change the file any more."""
+
+
+class TokenAdmissionDeferred(QuotaExhausted):
+    """The day's token admission ceiling has no room for this reservation (I-19): defer the work
+    to the next Pacific day. Nothing was sent."""
+
+
+class UnknownTokenUsage(TokenAdmissionDeferred):
+    """Fail closed (I-19): today holds an attempt whose provider total is unknown and that has no
+    planning figure (recorded before token admission existed), so today's usage cannot be counted.
+    Nothing is admitted on this Pacific day; it is never counted as zero."""
 
 
 def _lock(path: Path) -> IO[bytes]:
@@ -119,9 +143,13 @@ class QuotaLedger:
         retry_cap: int,
         budget: str = "main",
         clock: Callable[[], datetime] | None = None,
+        token_ceiling: int | None = None,
     ) -> None:
         if min(daily_cap, attempt_cap, retry_cap) < 0:
             raise ValueError("caps must be >= 0")
+        if token_ceiling is not None and token_ceiling <= 0:
+            raise ValueError("token_ceiling must be > 0")
+        self.token_ceiling = token_ceiling
         self.path = path
         self.model = model
         self.daily_cap = daily_cap
@@ -133,6 +161,7 @@ class QuotaLedger:
         self._pairs: dict[str, dict[str, Any]] = {}
         self._exhausted_until: str | None = None
         self._billing_stop: str | None = None
+        self._tokens: dict[str, dict[str, Any]] = {}
         self._lock: IO[bytes] | None = _lock(path.with_name(path.name + ".lock"))
         try:
             if path.is_file():
@@ -143,6 +172,8 @@ class QuotaLedger:
                 self._pairs = dict(data["pairs"])
                 self._exhausted_until = data["exhausted_until"]
                 self._billing_stop = data["billing_stop"]
+                self._tokens = dict(data.get("token_reservations", {}))
+            self._reconcile_after_crash()
         except BaseException:
             self.close()
             raise
@@ -198,6 +229,61 @@ class QuotaLedger:
             if quota_day(datetime.fromisoformat(a["at"])) == today
         )
 
+    @staticmethod
+    def _counted(attempt: dict[str, Any]) -> int:
+        """Provider total when known, else the attempt's planning figure (unknown is not zero)."""
+        if attempt["tokens"] is not None:
+            return int(attempt["tokens"])
+        return int(attempt.get("planned") or 0)
+
+    @property
+    def tokens_counted_today(self) -> int:
+        """Today's tokens for admission: reported totals, planning figures where unknown.
+
+        With a token ceiling, an attempt of today with neither a reported total nor a planning
+        figure raises ``UnknownTokenUsage`` instead of being counted as zero (fail closed)."""
+        today = quota_day(self._now())
+        todays = [a for a in self._attempts if quota_day(datetime.fromisoformat(a["at"])) == today]
+        if self.token_ceiling is not None:
+            unknown = sum(1 for a in todays if a["tokens"] is None and a.get("planned") is None)
+            if unknown:
+                raise UnknownTokenUsage(
+                    f"token admission: {unknown} attempt(s) of today have no reported total and "
+                    "no planning figure, so today's tokens cannot be counted; nothing is admitted "
+                    "until the next Pacific day"
+                )
+        return sum(self._counted(a) for a in todays)
+
+    def reservation_use(self, key: str) -> int:
+        """Tokens counted so far against reservation ``key``."""
+        return sum(self._counted(a) for a in self._attempts if a.get("reservation") == key)
+
+    @property
+    def tokens_reserved_open(self) -> int:
+        """Unused part of every open reservation."""
+        return sum(
+            max(0, r["tokens"] - self.reservation_use(key))
+            for key, r in self._tokens.items()
+            if r["status"] == "open"
+        )
+
+    def token_admission_problem(self, tokens: int) -> str | None:
+        """Why ``tokens`` more cannot be reserved today, or None (always None without a ceiling)."""
+        if tokens < 0:
+            raise ValueError("tokens must be >= 0")
+        if self.token_ceiling is None:
+            return None
+        committed = self.tokens_counted_today + self.tokens_reserved_open
+        if committed + tokens > self.token_ceiling:
+            return (
+                f"token admission: {committed} counted or reserved today + {tokens} "
+                f"> ceiling {self.token_ceiling}"
+            )
+        return None
+
+    def reservation(self, key: str) -> dict[str, Any]:
+        return dict(self._tokens[key])
+
     @property
     def active_pair(self) -> str | None:
         return next(iter(self._pairs), None)
@@ -222,11 +308,19 @@ class QuotaLedger:
     # --- pairs ------------------------------------------------------------------------------------
 
     def pair_start_problem(
-        self, reserve: int, retries: int, *, rpm: int, margin_s: float = 120.0
+        self,
+        reserve: int,
+        retries: int,
+        *,
+        rpm: int,
+        margin_s: float = 120.0,
+        tokens_per_request: int | None = None,
     ) -> str | None:
         """Why a pair of ``reserve`` attempts (``retries`` of them retries) cannot start now."""
         if not 0 <= retries <= reserve:
             raise ValueError("need 0 <= A <= R")
+        if self.token_ceiling is not None and tokens_per_request is None:
+            raise ValueError("a token-controlled ledger needs the pair's tokens per request")
         try:
             self._stopped()
         except (BillingStop, QuotaExhausted) as exc:
@@ -245,38 +339,150 @@ class QuotaLedger:
         needed = timedelta(seconds=reserve * 60.0 / rpm + margin_s)
         if next_pacific_midnight(now) - now <= needed:
             return "not enough time before the Pacific-midnight reset"
+        if tokens_per_request is not None:
+            return self.token_admission_problem(reserve * tokens_per_request)
         return None
 
     def start_pair(
-        self, pair_id: str, reserve: int, retries: int, *, rpm: int, margin_s: float = 120.0
+        self,
+        pair_id: str,
+        reserve: int,
+        retries: int,
+        *,
+        rpm: int,
+        margin_s: float = 120.0,
+        tokens_per_request: int | None = None,
     ) -> None:
+        """Reserve R attempts, A of them retries, and (with a token ceiling) R x tokens_per_request
+        tokens, all in one write."""
         self._open()
-        problem = self.pair_start_problem(reserve, retries, rpm=rpm, margin_s=margin_s)
+        problem = self.pair_start_problem(
+            reserve, retries, rpm=rpm, margin_s=margin_s, tokens_per_request=tokens_per_request
+        )
         if problem is not None:
-            raise QuotaExhausted(f"pair {pair_id} deferred: {problem}")
+            error = (
+                TokenAdmissionDeferred if problem.startswith("token admission") else QuotaExhausted
+            )
+            raise error(f"pair {pair_id} deferred: {problem}")
         if any(a["pair"] == pair_id for a in self._attempts):
             raise ValueError("a pair id is used once")
-        self._pairs[pair_id] = {
+        pair: dict[str, Any] = {
             "reserve": reserve,
             "retries": retries,
             "at": self._now().isoformat(),
         }
+        if tokens_per_request is not None:
+            key = self._new_token_key(f"pair:{pair_id}")
+            self._tokens[key] = self._token_record(reserve, tokens_per_request)
+            pair["token_reservation"] = key
+        self._pairs[pair_id] = pair
         self._save()
 
-    def finish_pair(self, pair_id: str) -> None:
-        """Release the reservation (unused attempts and retries return to the day)."""
+    def finish_pair(self, pair_id: str) -> int:
+        """Release the reservation (unused attempts, retries and tokens return to the day) and
+        return the pair's token overrun (0 when it stayed within its reservation)."""
         self._open()
         if pair_id not in self._pairs:
             raise KeyError(pair_id)
-        del self._pairs[pair_id]
+        key = self._pairs.pop(pair_id).get("token_reservation")
+        overrun = self._close_reservation(key, "released") if key is not None else 0
         self._save()
+        return overrun
+
+    # --- token reservations (I-19) ----------------------------------------------------------------
+
+    def _is_pair_key(self, key: str) -> bool:
+        return any(p.get("token_reservation") == key for p in self._pairs.values())
+
+    def _new_token_key(self, label: str) -> str:
+        n = sum(1 for key in self._tokens if key.rsplit("#", 1)[0] == label)
+        return f"{label}#{n + 1}"
+
+    def _token_record(self, requests: int, per_request: int) -> dict[str, Any]:
+        if requests < 1 or per_request < 1:
+            raise ValueError("requests and per_request must be >= 1")
+        return {
+            "tokens": requests * per_request,
+            "per_request": per_request,
+            "at": self._now().isoformat(),
+            "status": "open",
+            "used": None,
+            "overrun": None,
+        }
+
+    def reserve_tokens(self, label: str, *, requests: int, per_request: int) -> str:
+        """Admit work of at most ``requests`` requests at ``per_request`` planned tokens each and
+        return its reservation key; raise ``TokenAdmissionDeferred`` if today has no room."""
+        self._open()
+        self._stopped()
+        if self.token_ceiling is None:
+            raise ValueError("this ledger has no token ceiling")
+        problem = self.token_admission_problem(requests * per_request)
+        if problem is not None:
+            raise TokenAdmissionDeferred(f"{label} deferred: {problem}")
+        key = self._new_token_key(label)
+        self._tokens[key] = self._token_record(requests, per_request)
+        self._save()
+        return key
+
+    def _close_reservation(self, key: str, status: str) -> int:
+        record = self._tokens[key]
+        if record["status"] != "open":
+            raise ValueError(f"reservation {key} is already {record['status']}")
+        used = self.reservation_use(key)
+        overrun = max(0, used - int(record["tokens"]))
+        record.update(status=status, used=used, overrun=overrun)
+        return overrun
+
+    def release_tokens(self, key: str) -> int:
+        """Release the unused part of reservation ``key`` and return its overrun (tokens counted
+        beyond what it reserved; 0 if none). The overrun stays counted for the day."""
+        self._open()
+        if key not in self._tokens:
+            raise KeyError(key)
+        if any(p.get("token_reservation") == key for p in self._pairs.values()):
+            raise ValueError("a pair's token reservation is released by finish_pair")
+        overrun = self._close_reservation(key, "released")
+        self._save()
+        return overrun
+
+    def _reconcile_after_crash(self) -> None:
+        """A reservation still open when the ledger is opened belongs to a process that ended
+        without releasing it (only one process holds the ledger). Its recorded attempts stay
+        counted; its unused part is released. A pair's stays open while the pair is reserved."""
+        pair_keys = {p.get("token_reservation") for p in self._pairs.values()}
+        stale = [
+            key for key, r in self._tokens.items() if r["status"] == "open" and key not in pair_keys
+        ]
+        for key in stale:
+            self._close_reservation(key, "reconciled_after_crash")
+        if stale:
+            self._save()
 
     # --- attempts ---------------------------------------------------------------------------------
 
-    def begin_attempt(self, *, retry: bool, pair_id: str | None) -> int:
-        """Record one attempt before it is sent and return its index; raise if it must not go."""
+    def begin_attempt(
+        self, *, retry: bool, pair_id: str | None, reservation: str | None = None
+    ) -> int:
+        """Record one attempt before it is sent and return its index; raise if it must not go.
+
+        With a token ceiling every attempt belongs to an open token reservation: ``reservation``,
+        or the pair's own. The attempt is not refused for passing its reservation (I-19: no
+        episode is cut off mid-way); the overrun is reported when the reservation is released."""
         self._open()
         self._stopped()
+        pair_key = self._pairs[pair_id].get("token_reservation") if pair_id in self._pairs else None
+        if reservation is None:
+            reservation = pair_key
+        elif reservation != pair_key and (pair_id is not None or self._is_pair_key(reservation)):
+            # A pair's attempts draw only on the pair's reservation, and it only on them.
+            raise ValueError(f"token reservation {reservation} does not belong to pair {pair_id}")
+        if reservation is not None:
+            record = self._tokens.get(reservation)
+            if record is None or record["status"] != "open":
+                raise ValueError(f"token reservation {reservation} is not open")
+        elif self.token_ceiling is not None:
+            raise ValueError("a token-controlled ledger needs a token reservation per attempt")
         if pair_id is None:
             if self._pairs:
                 raise QuotaExhausted("no attempt outside a pair while a pair is reserved")
@@ -295,15 +501,19 @@ class QuotaLedger:
                 raise ReservationExhausted(f"pair {pair_id} used its A = {pair['retries']}")
         if self.attempts_total >= self.attempt_cap:
             raise QuotaExhausted(f"attempt ceiling of {self.attempt_cap} reached")
-        self._attempts.append(
-            {
-                "at": self._now().isoformat(),
-                "budget": self.budget,
-                "retry": retry,
-                "pair": pair_id,
-                "tokens": None,
+        attempt: dict[str, Any] = {
+            "at": self._now().isoformat(),
+            "budget": self.budget,
+            "retry": retry,
+            "pair": pair_id,
+            "tokens": None,
+        }
+        if reservation is not None:
+            attempt |= {
+                "reservation": reservation,
+                "planned": self._tokens[reservation]["per_request"],
             }
-        )
+        self._attempts.append(attempt)
         self._save()
         return len(self._attempts) - 1
 
@@ -339,5 +549,6 @@ class QuotaLedger:
                 "billing_stop": self._billing_stop,
                 "pairs": self._pairs,
                 "attempts": self._attempts,
+                **({"token_reservations": self._tokens} if self._tokens else {}),
             },
         )

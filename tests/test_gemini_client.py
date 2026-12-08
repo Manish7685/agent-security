@@ -552,3 +552,37 @@ def test_google_transport_keeps_no_raw_sdk_exception() -> None:
     error = caught.value
     assert error.__cause__ is None and error.__context__ is None
     assert secret not in "".join(traceback.format_exception(error)) and "[REDACTED]" in str(error)
+
+
+def test_the_client_tags_attempts_with_its_token_reservation_and_releases_it(
+    tmp_path: Path,
+) -> None:
+    """I-19: every attempt, retries included, belongs to the episode's reservation."""
+    led = QuotaLedger(
+        tmp_path / "ledger.json",
+        model="gemini-test",
+        clock=lambda: NOW,
+        daily_cap=20,
+        attempt_cap=100,
+        retry_cap=10,
+        token_ceiling=225_000,
+    )
+    key = led.reserve_tokens("ep", requests=8, per_request=2_500)
+    client = GeminiModelClient(
+        model_id="gemini-test",
+        task_id="t-test-01",
+        trial=2,
+        transport=FakeTransport(ProviderError("transient", "503"), OK),
+        cache=ResponseCache(tmp_path / "cache"),
+        ledger=led,
+        pacer=Pacer(rpm=1000),
+        token_reservation=key,
+        sleep=no_sleep,
+    )
+    assert asyncio.run(client.generate(REQUEST)).text == "hello"
+    attempts = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))["attempts"]
+    assert [(a["reservation"], a["planned"], a["tokens"]) for a in attempts] == [
+        (key, 2_500, None),  # the failed attempt's size is unknown: counted at the plan
+        (key, 2_500, 15),
+    ]
+    assert client.release_token_reservation() == {"reserved": 20_000, "used": 2_515, "overrun": 0}

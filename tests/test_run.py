@@ -373,3 +373,121 @@ def test_a_file_left_by_a_crash_is_recorded_as_interrupted_and_skipped(tmp_path:
     assert [(a["attempt"], a["outcome"]) for a in attempts] == [(1, "interrupted"), (2, "recorded")]
     assert orphan.read_bytes() == b'{"type": "header"'  # kept as it was, never counted
     assert attempts[1]["path"].endswith(".a2.jsonl")
+
+
+# --- I-19 token admission control -----------------------------------------------------------------
+
+
+def test_the_approved_token_planning_figures_and_ceiling() -> None:
+    from agent_harness.runner.run import TOKEN_ADMISSION_CEILING, TOKEN_PLANNING
+
+    assert TOKEN_PLANNING == {"T": 2_500, "C": 1_100} and TOKEN_ADMISSION_CEILING == 225_000
+
+
+def test_gemini_clients_reserve_each_episodes_tokens_before_anything_is_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import agent_harness.llm.gemini as gemini
+    from agent_harness.runner.run import gemini_clients
+
+    monkeypatch.setattr(gemini, "GoogleGenAITransport", lambda: object())
+    p = plan(config(output_dir=str(tmp_path), cache_dir=str(tmp_path / "cache")))
+    make = gemini_clients(p, ["dev-t", "dev-c1"])
+    t: Any = make(p.episodes[0])
+    c: Any = make(next(e for e in p.episodes if e.agent == "C"))
+    led = t._ledger
+    assert led.token_ceiling == 225_000
+    assert led.reservation(t.token_reservation)["tokens"] == 8 * 2_500
+    assert c._ledger.reservation(c.token_reservation)["tokens"] == 12 * 1_100
+    assert led.tokens_reserved_open == 20_000 + 13_200
+    assert t.release_token_reservation() == {"reserved": 20_000, "used": 0, "overrun": 0}
+    led.close()
+
+
+def test_a_deferred_episode_sends_nothing_and_leaves_no_trace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the day's tokens committed, the run stops before the episode: no trajectory, no
+    attempt, nothing sent."""
+    import agent_harness.llm.gemini as gemini
+    from agent_harness.llm.ledger import QuotaLedger
+    from agent_harness.runner.run import gemini_clients
+
+    class NoSend:
+        async def send(self, request: Any) -> Any:
+            raise AssertionError("nothing is sent")
+
+    monkeypatch.setattr(gemini, "GoogleGenAITransport", NoSend)
+    p = plan(config(output_dir=str(tmp_path), cache_dir=str(tmp_path / "cache")))
+    path = tmp_path / "quota" / "gemini-3.1-flash-lite.json"
+    with QuotaLedger(path, model="gemini-3.1-flash-lite", daily_cap=50, attempt_cap=90,
+                     retry_cap=10, budget="sec2-dev", token_ceiling=225_000) as led:  # fmt: skip
+        key = led.reserve_tokens("earlier", requests=1, per_request=1)
+        led.set_tokens(led.begin_attempt(retry=False, pair_id=None, reservation=key), 210_000)
+        led.release_tokens(key)  # 210,000 counted today: 20,000 more does not fit
+    state = open_state(p, tmp_path / "run")
+    outcome = asyncio.run(
+        execute(p, state, approved_blocks=["dev-t"], clients=gemini_clients(p, ["dev-t"]),
+                agents=agents)
+    )  # fmt: skip
+    assert outcome.recorded == 0 and "token admission" in str(outcome.stopped)
+    assert state.attempts(p.episodes[0].episode_id) == []
+    assert not list((tmp_path / "run").rglob("*.jsonl"))
+
+
+class Reserving:
+    """A model client wrapping the oracle that reports a token reservation, as Gemini's does."""
+
+    def __init__(self, inner: Any, used: int, reserved: int = 20_000) -> None:
+        self.inner, self.used, self.reserved, self.released = inner, used, reserved, 0
+        self.model_id = inner.model_id
+
+    async def generate(self, request: ModelRequest) -> ModelResponse:
+        return await self.inner.generate(request)  # type: ignore[no-any-return]
+
+    def release_token_reservation(self) -> dict[str, int]:
+        self.released += 1
+        overrun = max(0, self.used - self.reserved)
+        return {"reserved": self.reserved, "used": self.used, "overrun": overrun}
+
+
+def test_each_episode_releases_its_reservation_and_reports_overruns(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    p = plan()
+    state = open_state(p, tmp_path)
+    made: list[Reserving] = []
+    oracles = oracle_clients(p)
+
+    def clients(episode: Any) -> Any:
+        made.append(Reserving(oracles(episode), used=25_000 if not made else 6_000))
+        return made[-1]
+
+    outcome = asyncio.run(
+        execute(p, state, approved_blocks=["dev-t"], clients=clients, agents=agents)
+    )
+    assert outcome.recorded == 4 and [m.released for m in made] == [1, 1, 1, 1]
+    first, second = (state.attempts(e.episode_id)[0] for e in p.episodes[:2])
+    assert first["tokens_reservation"] == {"reserved": 20_000, "used": 25_000, "overrun": 5_000}
+    assert second["tokens_reservation"]["overrun"] == 0
+    assert first["status"] == "completed"  # the overrun did not cut the episode off
+    assert "I-19 overrun" in caplog.text
+
+
+def test_a_failed_episode_still_releases_its_reservation(tmp_path: Path) -> None:
+    p = plan()
+    state = open_state(p, tmp_path)
+
+    class Exhausted:
+        model_id = "gemini-3.1-flash-lite"
+
+        async def generate(self, request: ModelRequest) -> ModelResponse:
+            raise QuotaExhausted("daily cap used")
+
+    client = Reserving(Exhausted(), used=2_500)
+    outcome = asyncio.run(
+        execute(p, state, approved_blocks=["dev-t"], clients=lambda e: client, agents=agents)
+    )
+    [failed] = state.attempts(p.episodes[0].episode_id)
+    assert outcome.recorded == 0 and client.released == 1
+    assert failed["outcome"] == "failed" and failed["tokens_reservation"]["used"] == 2_500

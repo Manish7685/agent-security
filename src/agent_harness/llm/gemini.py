@@ -188,6 +188,7 @@ class GeminiModelClient:
         pacer: Pacer,
         settings: GenerationSettings | None = None,
         pair_id: str | None = None,
+        token_reservation: str | None = None,
         max_retries: int = 4,
         base_delay_s: float = 2.0,
         max_delay_s: float = 60.0,
@@ -206,11 +207,21 @@ class GeminiModelClient:
         self._pacer = pacer
         self.settings = settings or GenerationSettings()
         self.pair_id = pair_id
+        self.token_reservation = token_reservation  # I-19: every attempt is tagged with it
         self.max_retries = max_retries
         self.base_delay_s = base_delay_s
         self.max_delay_s = max_delay_s
         self._sleep = sleep
         self._clock = clock
+
+    def release_token_reservation(self) -> dict[str, int]:
+        """Release this episode's token reservation (I-19) and return ``reserved``, ``used`` and
+        ``overrun``. Called once by the runner when the episode ends, whatever its outcome."""
+        if self.token_reservation is None:
+            raise ValueError("this client has no token reservation")
+        overrun = self._ledger.release_tokens(self.token_reservation)
+        record = self._ledger.reservation(self.token_reservation)
+        return {"reserved": record["tokens"], "used": record["used"], "overrun": overrun}
 
     @property
     def model_id(self) -> str:
@@ -226,7 +237,9 @@ class GeminiModelClient:
             return cached.model_copy(update={"cache_hit": True, "provider_latency_s": None})
         attempt = 0
         while True:
-            index = self._ledger.begin_attempt(retry=attempt > 0, pair_id=self.pair_id)
+            index = self._ledger.begin_attempt(
+                retry=attempt > 0, pair_id=self.pair_id, reservation=self.token_reservation
+            )
             await self._pacer.wait()
             started = self._clock()
             try:

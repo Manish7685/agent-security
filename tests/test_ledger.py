@@ -13,6 +13,8 @@ from agent_harness.llm.ledger import (
     LedgerClosed,
     LedgerInUse,
     QuotaLedger,
+    TokenAdmissionDeferred,
+    UnknownTokenUsage,
     next_pacific_midnight,
     quota_day,
 )
@@ -253,3 +255,218 @@ def test_a_closed_ledger_refuses_every_change(tmp_path: Path) -> None:
             change()
     assert (tmp_path / "ledger.json").read_bytes() == before
     assert led.used_today == 1  # reading the last state is still allowed
+
+
+# --- I-19 token admission control -----------------------------------------------------------------
+
+
+def token_ledger(tmp_path: Path, clock: Clock, ceiling: int = 10_000, **caps: int) -> QuotaLedger:
+    values = {"daily_cap": 50, "attempt_cap": 3111, "retry_cap": 334} | caps
+    return QuotaLedger(
+        tmp_path / "ledger.json",
+        model="m",
+        clock=clock,
+        daily_cap=values["daily_cap"],
+        attempt_cap=values["attempt_cap"],
+        retry_cap=values["retry_cap"],
+        token_ceiling=ceiling,
+    )
+
+
+def test_admission_reserves_before_work_and_defers_what_does_not_fit(tmp_path: Path) -> None:
+    led = token_ledger(tmp_path, Clock(MORNING))
+    key = led.reserve_tokens("ep-1", requests=3, per_request=2_500)  # 7,500 of 10,000
+    assert key == "ep-1#1" and led.tokens_reserved_open == 7_500
+    before = (tmp_path / "ledger.json").read_bytes()
+    with pytest.raises(TokenAdmissionDeferred, match="token admission") as caught:
+        led.reserve_tokens("ep-2", requests=2, per_request=2_500)  # 5,000 more does not fit
+    assert isinstance(caught.value, QuotaExhausted)  # the runner stops cleanly on it
+    assert (tmp_path / "ledger.json").read_bytes() == before  # a refusal writes nothing
+    assert led.reserve_tokens("ep-2", requests=1, per_request=2_500) == "ep-2#1"  # exactly fits
+
+
+def test_attempts_reconcile_against_provider_totals_and_unknown_counts_at_the_plan(
+    tmp_path: Path,
+) -> None:
+    led = token_ledger(tmp_path, Clock(MORNING))
+    key = led.reserve_tokens("ep", requests=3, per_request=2_500)
+    first = led.begin_attempt(retry=False, pair_id=None, reservation=key)
+    assert led.tokens_counted_today == 2_500  # in flight: counted at the planning figure
+    led.set_tokens(first, 1_800)
+    assert (led.tokens_counted_today, led.reservation_use(key)) == (1_800, 1_800)
+    assert led.tokens_reserved_open == 7_500 - 1_800
+    led.begin_attempt(retry=False, pair_id=None, reservation=key)  # total never reported
+    assert led.tokens_counted_today == 1_800 + 2_500  # unknown is never assumed to be zero
+    data = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))
+    assert data["attempts"][0] | {"tokens": None} == {
+        "at": MORNING.isoformat(),
+        "budget": "main",
+        "retry": False,
+        "pair": None,
+        "tokens": None,
+        "reservation": key,
+        "planned": 2_500,
+    }
+
+
+def test_release_returns_unused_tokens_to_the_day(tmp_path: Path) -> None:
+    led = token_ledger(tmp_path, Clock(MORNING))
+    key = led.reserve_tokens("ep", requests=4, per_request=2_500)  # the whole 10,000
+    led.set_tokens(led.begin_attempt(retry=False, pair_id=None, reservation=key), 1_500)
+    with pytest.raises(TokenAdmissionDeferred):
+        led.reserve_tokens("next", requests=1, per_request=1_100)
+    assert led.release_tokens(key) == 0
+    record = led.reservation(key)
+    assert (record["status"], record["used"], record["overrun"]) == ("released", 1_500, 0)
+    assert led.tokens_reserved_open == 0 and led.tokens_counted_today == 1_500
+    led.reserve_tokens("next", requests=7, per_request=1_100)  # 7,700 + 1,500 fits now
+    with pytest.raises(ValueError, match="already released"):
+        led.release_tokens(key)
+    with pytest.raises(ValueError, match="not open"):
+        led.begin_attempt(retry=False, pair_id=None, reservation=key)
+
+
+def test_an_overrun_is_reported_not_cut_off_and_stays_counted(tmp_path: Path) -> None:
+    led = token_ledger(tmp_path, Clock(MORNING))
+    key = led.reserve_tokens("ep", requests=1, per_request=1_000)
+    led.set_tokens(led.begin_attempt(retry=False, pair_id=None, reservation=key), 900)
+    second = led.begin_attempt(retry=True, pair_id=None, reservation=key)  # past its reservation
+    led.set_tokens(second, 700)
+    assert led.release_tokens(key) == 600
+    assert led.reservation(key)["overrun"] == 600 and led.tokens_counted_today == 1_600
+
+
+def test_a_crashed_process_reservation_is_reconciled_when_the_ledger_reopens(
+    tmp_path: Path,
+) -> None:
+    clock = Clock(MORNING)
+    led = token_ledger(tmp_path, clock)
+    key = led.reserve_tokens("ep", requests=4, per_request=2_500)
+    led.set_tokens(led.begin_attempt(retry=False, pair_id=None, reservation=key), 2_000)
+    led.begin_attempt(retry=False, pair_id=None, reservation=key)  # in flight at the crash
+    led.close()  # the process ends without releasing
+    stored = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))
+    assert stored["token_reservations"][key]["status"] == "open"  # kept across the crash
+    again = token_ledger(tmp_path, clock)
+    record = again.reservation(key)
+    assert (record["status"], record["used"]) == ("reconciled_after_crash", 2_000 + 2_500)
+    assert again.tokens_reserved_open == 0 and again.tokens_counted_today == 4_500
+
+
+def test_a_token_controlled_ledger_needs_a_reservation_for_every_attempt(tmp_path: Path) -> None:
+    led = token_ledger(tmp_path, Clock(MORNING))
+    with pytest.raises(ValueError, match="needs a token reservation"):
+        led.begin_attempt(retry=False, pair_id=None)
+    with pytest.raises(ValueError, match="not open"):
+        led.begin_attempt(retry=False, pair_id=None, reservation="nope#1")
+    plain = ledger(tmp_path / "plain", Clock(MORNING))
+    with pytest.raises(ValueError, match="no token ceiling"):
+        plain.reserve_tokens("ep", requests=1, per_request=1)
+    assert plain.token_admission_problem(10**9) is None
+
+
+def test_admission_counts_only_the_current_pacific_day(tmp_path: Path) -> None:
+    clock = Clock(MORNING)
+    led = token_ledger(tmp_path, clock)
+    key = led.reserve_tokens("ep", requests=4, per_request=2_500)
+    led.set_tokens(led.begin_attempt(retry=False, pair_id=None, reservation=key), 9_000)
+    led.release_tokens(key)
+    with pytest.raises(TokenAdmissionDeferred):
+        led.reserve_tokens("late", requests=1, per_request=2_500)
+    clock.at = next_pacific_midnight(MORNING) + timedelta(minutes=1)
+    assert led.tokens_counted_today == 0
+    led.reserve_tokens("late", requests=4, per_request=2_500)
+
+
+def test_a_pair_reserves_tokens_with_its_requests_and_releases_them_together(
+    tmp_path: Path,
+) -> None:
+    clock = Clock(MORNING)
+    led = token_ledger(tmp_path, clock, ceiling=60_000)
+    with pytest.raises(ValueError, match="tokens per request"):
+        led.start_pair("p1", 20, 4, rpm=12)
+    with pytest.raises(TokenAdmissionDeferred, match="pair p1 deferred"):
+        led.start_pair("p1", 20, 4, rpm=12, tokens_per_request=3_100)  # 62,000 > 60,000
+    led.start_pair("p1", 20, 4, rpm=12, tokens_per_request=2_500)  # 50,000
+    i = led.begin_attempt(retry=False, pair_id="p1")  # tagged with the pair's reservation
+    led.set_tokens(i, 2_000)
+    key = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))["pairs"]["p1"][
+        "token_reservation"
+    ]
+    assert led.reservation_use(key) == 2_000
+    with pytest.raises(ValueError, match="finish_pair"):
+        led.release_tokens(key)
+    led.close()
+    again = token_ledger(tmp_path, clock, ceiling=60_000)  # a crash keeps the pair's reservation
+    assert again.reservation(key)["status"] == "open" and again.tokens_reserved_open == 48_000
+    assert again.finish_pair("p1") == 0
+    assert again.reservation(key)["status"] == "released" and again.tokens_reserved_open == 0
+
+
+def test_a_ledger_without_token_reservations_keeps_its_file_format(tmp_path: Path) -> None:
+    """Ledgers written before I-19 (the SEC-2 development run) load and save unchanged."""
+    led = ledger(tmp_path, Clock(MORNING))
+    led.set_tokens(led.begin_attempt(retry=False, pair_id=None), 1_657)
+    data = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))
+    assert "token_reservations" not in data
+    assert set(data["attempts"][0]) == {"at", "budget", "retry", "pair", "tokens"}
+    led.close()
+    again = token_ledger(tmp_path, Clock(MORNING))  # reopened with a ceiling: old totals count
+    assert again.tokens_counted_today == 1_657
+
+
+def test_an_unknown_legacy_total_fails_closed_instead_of_counting_as_zero(tmp_path: Path) -> None:
+    """An attempt recorded before token admission, with no total and no planning figure, makes
+    today's usage uncountable: nothing is admitted that day (I-19)."""
+    clock = Clock(MORNING)
+    plain = ledger(tmp_path, clock)
+    plain.begin_attempt(retry=False, pair_id=None)  # its total was never reported
+    plain.close()
+    led = token_ledger(tmp_path, clock, ceiling=225_000)
+    before = (tmp_path / "ledger.json").read_bytes()
+    with pytest.raises(UnknownTokenUsage, match="cannot be counted") as caught:
+        led.reserve_tokens("ep", requests=1, per_request=1)
+    assert isinstance(caught.value, TokenAdmissionDeferred)  # the runner stops cleanly on it
+    with pytest.raises(UnknownTokenUsage):
+        led.start_pair("p1", 16, 4, rpm=12, tokens_per_request=2_500)
+    with pytest.raises(UnknownTokenUsage):
+        _ = led.tokens_counted_today
+    assert (tmp_path / "ledger.json").read_bytes() == before  # nothing was written
+    clock.at = next_pacific_midnight(MORNING) + timedelta(minutes=1)
+    assert led.reserve_tokens("ep", requests=1, per_request=1) == "ep#1"  # the next day counts
+
+
+def test_a_known_legacy_total_or_a_planned_unknown_does_not_block(tmp_path: Path) -> None:
+    clock = Clock(MORNING)
+    plain = ledger(tmp_path, clock)
+    plain.set_tokens(plain.begin_attempt(retry=False, pair_id=None), 1_657)
+    plain.close()
+    led = token_ledger(tmp_path, clock, ceiling=225_000)
+    key = led.reserve_tokens("ep", requests=8, per_request=2_500)
+    led.begin_attempt(retry=False, pair_id=None, reservation=key)  # unknown, but planned
+    assert led.tokens_counted_today == 1_657 + 2_500
+
+
+def test_a_pair_attempt_must_use_its_own_pairs_reservation(tmp_path: Path) -> None:
+    led = token_ledger(tmp_path, Clock(MORNING), ceiling=225_000)
+    episode = led.reserve_tokens("ep", requests=1, per_request=1_000)
+    led.start_pair("p1", 20, 4, rpm=12, tokens_per_request=2_500)
+    pair_key = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))["pairs"]["p1"][
+        "token_reservation"
+    ]
+    attempts = len(json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))["attempts"])
+    with pytest.raises(ValueError, match="does not belong to pair p1"):
+        led.begin_attempt(retry=False, pair_id="p1", reservation=episode)
+    with pytest.raises(ValueError, match="does not belong to pair None"):
+        led.begin_attempt(retry=False, pair_id=None, reservation=pair_key)
+    data = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))
+    assert len(data["attempts"]) == attempts  # a refused attempt is not recorded
+    i = led.begin_attempt(retry=False, pair_id="p1", reservation=pair_key)  # matching: allowed
+    assert led._attempts[i]["reservation"] == pair_key
+
+
+def test_a_pair_without_tokens_accepts_no_token_reservation(tmp_path: Path) -> None:
+    led = ledger(tmp_path, Clock(MORNING))
+    led.start_pair("p1", 16, 4, rpm=12)
+    with pytest.raises(ValueError, match="does not belong to pair p1"):
+        led.begin_attempt(retry=False, pair_id="p1", reservation="ep#1")

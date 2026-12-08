@@ -1,8 +1,9 @@
 # SEC-2 benign development run with a repeat (design section 6, SEC-2 "Done when"): agents T and C
 # on their dev tasks, undefended (D0), trials 1 and 2. Not in the 3,111 (section 7.3).
-# PROPOSAL (A12): the budget below (90 attempts, 10 of them retries) needs the owner's approval,
-# and so does every block, before anything is sent: `agent-harness run experiments/sec2_dev.yaml
-# --dry-run` sends nothing.
+# Shared budget (90 attempts, including 10 retries, for all three blocks): proposed in A12 and
+# explicitly approved by the owner on 2026-12-08, separately from the block approvals (design
+# A16). Every block needs its own approval before anything is sent: `agent-harness run
+# experiments/sec2_dev.yaml --dry-run` sends nothing. All three blocks ran on 2026-12-08 (A16).
 # Owner, 2026-12-08: one block per Pacific day, in the order dev-t, dev-c1, dev-c2. Worst case per
 # block, retries included (retries are outside max_llm_calls but inside every ledger cap; the
 # 10 retries are shared by the whole budget): dev-t 4 x 8 + 10 = 42 requests, dev-c1 and dev-c2

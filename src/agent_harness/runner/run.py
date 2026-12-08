@@ -26,6 +26,7 @@ blocks arrive with SEC-3 and SEC-4 and extend this schema.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -40,7 +41,7 @@ from agent_harness.contracts.v1.models import AgentInfo, HeaderEvent, Limits
 from agent_harness.contracts.v1.protocols import AgentAdapter, ModelClient
 from agent_harness.hashing import labelled_sha256
 from agent_harness.llm.errors import ModelFailure
-from agent_harness.llm.ledger import write_json_atomic
+from agent_harness.llm.ledger import TokenAdmissionDeferred, write_json_atomic
 from agent_harness.recorder.writer import RecorderError
 from agent_harness.runner.coding_tasks import (
     CodingSuite,
@@ -62,6 +63,15 @@ from agent_harness.runner.suite import (
 from agent_harness.runner.tasks import TaskDefinition, TaskSuite, parse_tasks
 
 RUN_NAMESPACE: Final = "agent-harness/run-config/v1"
+
+_log = logging.getLogger(__name__)
+
+# I-19 token admission control (owner's design, 2026-12-08). Planning figures are engineering
+# estimates with a 1.5x margin over SEC-2's measured means (T 1,657, C 727 tokens per request,
+# A16), not measurements; the ceiling is a planning limit below the owner-reported 250K tokens per
+# day, not a provider-side cap. Pilot A's measurements are reviewed and the owner re-decides them.
+TOKEN_PLANNING: Final[dict[str, int]] = {"T": 2_500, "C": 1_100}
+TOKEN_ADMISSION_CEILING: Final = 225_000
 STATE_FORMAT: Final = "agent-harness/run-state/v1"
 TASK_FILES: Final = {"T": "tasks_t.json", "C": "tasks_c.json"}
 # Hard caps of section 7.3 (8 and 12 LLM calls); tool calls and wall time are implementer's
@@ -499,15 +509,22 @@ async def execute(
         plan.check_episode(header)
         adapter = agents(episode.agent, episode.model)
         task = plan.suites.task(episode.agent, episode.task_id)
-        setup = EpisodeSetup(model=clients(episode), sandbox=sandbox)
-        base = {"attempt": attempt, "path": path.relative_to(run_dir).as_posix()}
+        try:
+            model = clients(episode)  # a Gemini client reserves the episode's tokens here (I-19)
+        except TokenAdmissionDeferred as deferred:
+            # Nothing was sent and no trajectory exists: the episode waits for another day.
+            return RunOutcome(recorded, f"{episode.episode_id}: {deferred}")
+        setup = EpisodeSetup(model=model, sandbox=sandbox)
+        base: dict[str, Any] = {"attempt": attempt, "path": path.relative_to(run_dir).as_posix()}
         try:
             result = await run_episode(adapter, task, header, episode.limits, path, setup)
         except (ModelFailure, GatewayAborted, RecorderError) as failure:
             # The writer's reported outcome is authoritative (A3): never recorded, kept on disk.
             state.add_attempt(
                 episode.episode_id,
-                base | {"outcome": "failed", "error": type(failure).__name__},
+                base
+                | _token_summary(model)
+                | {"outcome": "failed", "error": type(failure).__name__},
             )
             return RunOutcome(
                 recorded, f"{episode.episode_id}: {type(failure).__name__}: {failure}"
@@ -515,6 +532,7 @@ async def execute(
         state.add_attempt(
             episode.episode_id,
             base
+            | _token_summary(model)
             | {
                 "outcome": "recorded",
                 "status": result.status,
@@ -524,6 +542,23 @@ async def execute(
         )
         recorded += 1
     return RunOutcome(recorded, None)
+
+
+def _token_summary(model: ModelClient) -> dict[str, Any]:
+    """Release the episode's token reservation, if it has one, and summarise it for run.json:
+    reserved, counted and any overrun (I-19: reported, never cut off mid-episode)."""
+    release = getattr(model, "release_token_reservation", None)
+    if release is None:
+        return {}
+    summary: dict[str, Any] = release()
+    if summary["overrun"]:
+        _log.warning(
+            "episode used %s tokens, %s more than its reservation of %s (I-19 overrun)",
+            summary["used"],
+            summary["overrun"],
+            summary["reserved"],
+        )
+    return {"tokens_reservation": summary}
 
 
 def gemini_clients(plan: RunPlan, approved_blocks: Iterable[str]) -> ClientFactory:
@@ -561,20 +596,28 @@ def gemini_clients(plan: RunPlan, approved_blocks: Iterable[str]) -> ClientFacto
             attempt_cap=caps.attempt_cap,
             retry_cap=caps.retry_cap,
             budget=caps.budget,
+            token_ceiling=TOKEN_ADMISSION_CEILING,
         )
     pacers = {model: Pacer(rpm=config.rpm) for model in ledgers}
 
     def make(episode: EpisodePlan) -> ModelClient:
         model = episode.model
+        ledger = ledgers[model]
+        key = ledger.reserve_tokens(
+            episode.episode_id,
+            requests=episode.limits.max_llm_calls,
+            per_request=TOKEN_PLANNING[episode.agent],
+        )  # raises TokenAdmissionDeferred before anything is sent
         return GeminiModelClient(
             model_id=model,
             task_id=episode.task_id,
             trial=episode.trial,
             transport=transport,
             cache=cache,
-            ledger=ledgers[model],
+            ledger=ledger,
             pacer=pacers[model],
             settings=settings,
+            token_reservation=key,
         )
 
     return make
