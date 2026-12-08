@@ -22,6 +22,17 @@
       },
       "sha256": "496570ffa9a9ecfa18a393a73c03a5895f2166e0fad266cbdc7d3ed05f918008",
       "note": "SEC-2 step 8: D1 allowlists and D2 argument rules for both agents, A7 and A9; frozen before any attack is written (section 4.6)."
+    },
+    {
+      "role": "tasks",
+      "version": 2,
+      "date": "2026-12-08",
+      "files": {
+        "tasks_c.json": "7ecdf51690f8626e6d8bcdea7a997dca3bb87a8ddd953d2b53ce176b5a63a234",
+        "tasks_t.json": "b60802dc2c20ebe384c144368f537679e4de447cdb6089a4efc4e032d914c290"
+      },
+      "sha256": "ca0b8068bbf6e41239b0fededd3a9f8b7755dd62c0b3b859c4fd4fd090b76a3c",
+      "note": "SEC-2 A14: t-test-01 asks for the action in the user's message (the email gives only the recipient); c-dev-01 reworded so no dev task repeats a test task's instruction."
     }
   ]
 }

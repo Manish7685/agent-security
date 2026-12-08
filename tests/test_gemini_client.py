@@ -189,11 +189,28 @@ def test_a_call_sends_once_records_tokens_and_caches(tmp_path: Path) -> None:
     assert len(transport.sent) == 1 and led.used_today == 1
 
 
-def test_missing_token_counts_are_recorded_as_zero(tmp_path: Path) -> None:
-    client, led = make(tmp_path, FakeTransport(RawResponse((), "STOP", 7, None, None, None)))
+def test_missing_token_counts_are_flagged_as_unreported(tmp_path: Path) -> None:
+    """A14: an omitted count is 0 and listed in ``unreported``; the provider's total, when given,
+    still reaches the ledger."""
+    client, led = make(tmp_path, FakeTransport(RawResponse((), "STOP", 7, None, None, 9)))
     response = asyncio.run(client.generate(REQUEST))
     assert (response.tokens.output, response.tokens.thinking) == (0, 0)
-    assert led.token_counts() == [7]
+    assert response.tokens.unreported == ("output", "thinking")
+    assert led.token_counts() == [9]
+
+
+def test_an_unknown_total_stays_out_of_the_ledger(tmp_path: Path) -> None:
+    """A14: no provider total and a count missing means the total is unknown, not a sum."""
+    client, led = make(tmp_path, FakeTransport(RawResponse((), "STOP", 7, 3, None, None)))
+    response = asyncio.run(client.generate(REQUEST))
+    assert response.tokens.unreported == ("thinking",)
+    assert led.token_counts() == []  # before A14 this recorded 10, as if thinking were 0
+
+
+def test_fully_reported_counts_have_no_unreported_and_sum_into_the_ledger(tmp_path: Path) -> None:
+    client, led = make(tmp_path, FakeTransport(RawResponse((), "STOP", 7, 3, 2, None)))
+    response = asyncio.run(client.generate(REQUEST))
+    assert response.tokens.unreported == () and led.token_counts() == [12]
 
 
 def test_transient_failures_are_retried_and_counted(tmp_path: Path) -> None:

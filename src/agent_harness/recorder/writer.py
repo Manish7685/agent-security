@@ -336,11 +336,7 @@ class TrajectoryWriter:
         return Totals(
             llm_calls=len(llm),
             tool_calls=sum(isinstance(e, ToolCallEvent) for e in self._events),
-            tokens=TokenUsage(
-                input=sum(e.tokens.input for e in llm),
-                output=sum(e.tokens.output for e in llm),
-                thinking=sum(e.tokens.thinking for e in llm),
-            ),
+            tokens=sum((e.tokens for e in llm), TokenUsage(input=0, output=0, thinking=0)),
         )
 
     def _write(self, line: bytes) -> None:

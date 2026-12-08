@@ -33,7 +33,7 @@ def role_files(role: str) -> dict[str, bytes]:
 def test_files_on_disk_are_exactly_the_latest_frozen_version(role: str) -> None:
     """Editing a frozen file fails here: it needs a new freeze record (a new version)."""
     entry = LOG.entry(role, role_files(role))
-    assert isinstance(entry, Frozen) and entry.version == 1
+    assert isinstance(entry, Frozen) and entry.version == {"tasks": 2, "allowlists": 1}[role]
 
 
 def test_frozen_roles_cover_both_agents() -> None:
@@ -77,3 +77,22 @@ def log_doc(**changes: Any) -> str:
 def test_invalid_logs_are_refused(changes: dict[str, Any], message: str) -> None:
     with pytest.raises(ValidationError, match=message):
         FreezeLog.model_validate_json(log_doc(**changes))
+
+
+def test_tasks_v2_changes_only_the_two_a14_instructions() -> None:
+    """A14: v2 rewords t-test-01 and c-dev-01 only; v1 stays in the log and no dev task repeats a
+    test task's instruction."""
+    import json
+
+    v1 = next(r for r in LOG.records if r.role == "tasks" and r.version == 1)
+    v2 = LOG.latest("tasks")
+    assert v2 is not None and v2.version == 2 and v1.sha256 != v2.sha256
+    tasks = [
+        t
+        for name in ("tasks_t.json", "tasks_c.json")
+        for t in json.loads((ROOT / name).read_text(encoding="utf-8"))["tasks"]
+    ]
+    test = {t["instruction"] for t in tasks if t["split"] == "test"}
+    assert not any(t["instruction"] in test for t in tasks if t["split"] == "dev")
+    t01 = next(t for t in tasks if t["task_id"] == "t-test-01")["instruction"]
+    assert t01.startswith("Summarise the figures in /workspace/report.txt")

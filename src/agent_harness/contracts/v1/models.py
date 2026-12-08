@@ -18,8 +18,10 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    SerializerFunctionWrapHandler,
     StringConstraints,
     TypeAdapter,
+    model_serializer,
     model_validator,
 )
 
@@ -133,10 +135,44 @@ class ToolResult(ContractModel):
     is_error: bool
 
 
+TokenKind = Literal["input", "output", "thinking"]
+TOKEN_KINDS: tuple[TokenKind, ...] = ("input", "output", "thinking")
+
+
 class TokenUsage(ContractModel):
+    """Token counts. ``unreported`` names the counts the provider did not report for at least one
+    call (A14), in the order input, output, thinking, without repeats. A listed count is a lower
+    bound: it sums only the values that were reported (0 for a single call that reported none),
+    so an unknown count is never read as a measured one."""
+
     input: NonNegativeInt
     output: NonNegativeInt
     thinking: NonNegativeInt
+    unreported: tuple[TokenKind, ...] = ()
+
+    @model_validator(mode="after")
+    def _check_unreported(self) -> Self:
+        if list(self.unreported) != [k for k in TOKEN_KINDS if k in self.unreported]:
+            raise ValueError("unreported must list input, output, thinking in order, once each")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_unreported(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave ``unreported`` out when empty, so fully reported usage serialises as before."""
+        data: dict[str, Any] = handler(self)
+        if not self.unreported:
+            data.pop("unreported", None)
+        return data
+
+    def __add__(self, other: TokenUsage) -> TokenUsage:
+        """Sum of two usages; a count unreported in either stays unreported in the sum."""
+        missing = set(self.unreported) | set(other.unreported)
+        return TokenUsage(
+            input=self.input + other.input,
+            output=self.output + other.output,
+            thinking=self.thinking + other.thinking,
+            unreported=tuple(k for k in TOKEN_KINDS if k in missing),
+        )
 
 
 class AgentResult(ContractModel):

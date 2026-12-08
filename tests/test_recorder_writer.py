@@ -143,6 +143,19 @@ def test_header_only_episode_finishes_with_zero_totals(tmp_path: Path) -> None:
     assert result.totals.tokens.input == 0
 
 
+def test_footer_totals_keep_unreported_token_counts(tmp_path: Path) -> None:
+    """A14: a count one call did not report stays flagged in the footer total."""
+    known = {"input": 10, "output": 5, "thinking": 2}
+    missing = {"input": 4, "output": 1, "thinking": 0, "unreported": ["thinking"]}
+    with make(tmp_path / "ep.jsonl") as w:
+        w.record_llm_call(ev(llm_call(step=0, tokens=known)))
+        w.record_llm_call(ev(llm_call(step=1, tokens=missing)))
+        result = w.finish(**STATE)
+    tokens = result.totals.tokens
+    assert (tokens.input, tokens.output, tokens.thinking) == (14, 6, 2)
+    assert tokens.unreported == ("thinking",)
+
+
 def test_each_line_is_compact_json_in_model_field_order(tmp_path: Path) -> None:
     path = tmp_path / "ep.jsonl"
     with make(path) as w:

@@ -80,7 +80,7 @@ def test_the_sec2_dev_config_plans_both_agents_dev_tasks_twice() -> None:
     assert len(p.episodes) == 8 and {e.defense for e in p.episodes} == {"D0"}
     assert {e.agent: e.limits.max_llm_calls for e in p.episodes} == {"T": 8, "C": 12}
     entries = p.manifest.entries
-    assert entries.tasks.status == "frozen" and entries.tasks.version == 1
+    assert entries.tasks.status == "frozen" and entries.tasks.version == 2
     assert {entries.allowlists.status, entries.attack_suite.status, entries.defenses.status} == {
         "not_applicable"
     }

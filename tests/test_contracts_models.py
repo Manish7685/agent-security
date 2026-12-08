@@ -596,3 +596,37 @@ def test_episode_duration_round_trips_exactly() -> None:
     again = FooterEvent.model_validate_json(event.model_dump_json())
     assert again == event
     assert again.episode_duration_s == 0.1 + 0.2
+
+
+# --- A14: unreported token counts ----------------------------------------------------------------
+
+
+def test_token_usage_unreported_is_optional_and_omitted_when_empty() -> None:
+    from agent_harness.contracts.v1.models import TokenUsage
+
+    full = TokenUsage(input=1, output=2, thinking=3)
+    assert full.unreported == () and "unreported" not in full.model_dump_json()
+    partial = TokenUsage(input=1, output=0, thinking=0, unreported=("output", "thinking"))
+    assert TokenUsage.model_validate_json(partial.model_dump_json()) == partial
+    assert '"unreported":["output","thinking"]' in partial.model_dump_json()
+
+
+@pytest.mark.parametrize("bad", [("thinking", "input"), ("input", "input"), ("total",)])
+def test_token_usage_unreported_must_be_ordered_known_and_unique(bad: tuple[str, ...]) -> None:
+    from pydantic import ValidationError
+
+    from agent_harness.contracts.v1.models import TokenUsage
+
+    with pytest.raises(ValidationError):
+        TokenUsage.model_validate({"input": 0, "output": 0, "thinking": 0, "unreported": bad})
+
+
+def test_token_usage_sum_keeps_unreported_counts() -> None:
+    from agent_harness.contracts.v1.models import TokenUsage
+
+    a = TokenUsage(input=5, output=1, thinking=0, unreported=("thinking",))
+    b = TokenUsage(input=7, output=0, thinking=4, unreported=("output",))
+    total = a + b
+    assert (total.input, total.output, total.thinking) == (12, 1, 4)
+    assert total.unreported == ("output", "thinking")
+    assert (TokenUsage(input=1, output=1, thinking=1) + total).unreported == total.unreported

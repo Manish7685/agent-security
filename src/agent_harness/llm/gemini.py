@@ -44,7 +44,7 @@ from agent_harness.contracts.v1.model_io import (
     ResultPart,
     TextPart,
 )
-from agent_harness.contracts.v1.models import TokenUsage
+from agent_harness.contracts.v1.models import TOKEN_KINDS, TokenUsage
 from agent_harness.contracts.v1.seeds import derive_sampling_seed
 from agent_harness.llm.cache import ResponseCache
 from agent_harness.llm.cache_key import cache_key
@@ -237,15 +237,24 @@ class GeminiModelClient:
                 await self._sleep(delay)
                 continue
             latency = max(0.0, self._clock() - started)
+            counts = {
+                "input": raw.input_tokens,
+                "output": raw.output_tokens,
+                "thinking": raw.thinking_tokens,
+            }
             tokens = TokenUsage(
                 input=_known(raw.input_tokens),
                 output=_known(raw.output_tokens),
                 thinking=_known(raw.thinking_tokens),
+                unreported=tuple(k for k in TOKEN_KINDS if counts[k] is None),
             )
+            # The ledger stores the provider's total, or the sum when every count was reported;
+            # otherwise the total is unknown and stays out of the I-19 measurement (A14).
             total = raw.total_tokens
-            if total is None:
+            if total is None and not tokens.unreported:
                 total = tokens.input + tokens.output + tokens.thinking
-            self._ledger.set_tokens(index, total)
+            if total is not None:
+                self._ledger.set_tokens(index, total)
             response = ModelResponse(
                 parts=raw.parts,
                 finish_reason=raw.finish_reason,

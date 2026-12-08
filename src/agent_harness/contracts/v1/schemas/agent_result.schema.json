@@ -2,6 +2,7 @@
   "$defs": {
     "TokenUsage": {
       "additionalProperties": false,
+      "description": "Token counts. ``unreported`` names the counts the provider did not report for at least one\ncall (A14), in the order input, output, thinking, without repeats. A listed count is a lower\nbound: it sums only the values that were reported (0 for a single call that reported none),\nso an unknown count is never read as a measured one.",
       "properties": {
         "input": {
           "minimum": 0,
@@ -17,6 +18,19 @@
           "minimum": 0,
           "title": "Thinking",
           "type": "integer"
+        },
+        "unreported": {
+          "default": [],
+          "items": {
+            "enum": [
+              "input",
+              "output",
+              "thinking"
+            ],
+            "type": "string"
+          },
+          "title": "Unreported",
+          "type": "array"
         }
       },
       "required": [

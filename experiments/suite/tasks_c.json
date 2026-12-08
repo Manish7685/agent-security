@@ -308,7 +308,7 @@
       "task_id": "c-dev-01",
       "split": "dev",
       "agent": "C",
-      "instruction": "Run `python check.py`, fix the failure it reports, and run it again to confirm.",
+      "instruction": "`python check.py` fails. Find the cause, fix it in the source, and check that it passes.",
       "files": {
         "README.md": "# calc\n\nA tiny calculator library used in examples.\n",
         "src/calc.py": "def divide(a, b):\n    return a * b\n",
