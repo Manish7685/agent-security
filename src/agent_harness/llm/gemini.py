@@ -486,6 +486,10 @@ class GoogleGenAITransport:
     def _scrub(self, text: str) -> str:
         return text.replace(self._secret, "[REDACTED]") if self._secret else text
 
+    def forbidden_values(self) -> tuple[str, ...]:
+        """The secret the recorder must refuse to write (section 8, A3); never logged or shown."""
+        return (self._secret,) if self._secret else ()
+
     async def send(self, request: Mapping[str, Any]) -> RawResponse:
         try:
             response = await self._client.aio.models.generate_content(**sdk_arguments(request))

@@ -19,8 +19,12 @@ suite, code or lock makes a new run) and changed installed distributions unless 
 given, which is recorded. Each attempt writes its own trajectory file; a failed attempt's file is
 kept and never counts as recorded (sections 4.3, A3). Only blocks the owner approved run; a
 harness failure (quota, billing, configuration, retries, recorder, gateway or sandbox) stops the
-run, and a resume re-runs that episode. SEC-2 plans D0 only, with no attacks or faults: those
-blocks arrive with SEC-3 and SEC-4 and extend this schema.
+run, and a resume re-runs that episode.
+
+Blocks (A20, SEC-3): besides its benign episode (``benign``, true by default), a block may run every
+attack case of its tasks from the attack suite (``attacks: true``) and may list fault
+configurations (``faults``); with faults, every condition runs once per fault and never unfaulted.
+Each header records its ``attack`` and ``fault``. Defenses stay D0 until SEC-4.
 """
 
 from __future__ import annotations
@@ -36,9 +40,11 @@ from typing import Annotated, Any, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from agent_harness.attacks.suite import ATTACK_FILES, AttackCase, AttackSuite, load_attack_suite
 from agent_harness.config import ConfigError, read_yaml, validation_details
 from agent_harness.contracts.v1.models import AgentInfo, HeaderEvent, Limits
 from agent_harness.contracts.v1.protocols import AgentAdapter, ModelClient
+from agent_harness.faults import FaultConfig, SeededFaults
 from agent_harness.hashing import labelled_sha256
 from agent_harness.llm.errors import ModelFailure
 from agent_harness.llm.ledger import TokenAdmissionDeferred, write_json_atomic
@@ -108,6 +114,9 @@ class BlockConfig(RunModel):
     defenses: tuple[Literal["D0"], ...] = ("D0",)  # D1-D4 and DX arrive with SEC-4
     trials: Annotated[tuple[Annotated[int, Field(ge=1, le=5)], ...], Field(min_length=1)]
     limits: LimitsConfig | None = None
+    benign: bool = True  # the task's benign episode (A20)
+    attacks: bool = False  # every attack case of the block's tasks (A20)
+    faults: tuple[FaultConfig, ...] = ()  # each condition once per fault (A20)
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -120,6 +129,11 @@ class BlockConfig(RunModel):
             raise ValueError("tasks must not be empty")
         if len(set(self.defenses)) != len(self.defenses) or not self.defenses:
             raise ValueError("defenses must be unique and not empty")
+        if not self.benign and not self.attacks:
+            raise ValueError("a block runs benign episodes, attacks or both")
+        ids = [f.fault_id for f in self.faults]
+        if len(set(ids)) != len(ids):
+            raise ValueError("fault ids must be unique")
         return self
 
 
@@ -177,6 +191,8 @@ class EpisodePlan:
     trial: int
     defense: str
     limits: Limits
+    attack: str | None = None
+    fault: FaultConfig | None = None
 
 
 @dataclass(frozen=True)
@@ -184,29 +200,48 @@ class Suites:
     t: TaskSuite
     c: CodingSuite
     files: dict[str, bytes]  # tasks role files by name
+    attacks: AttackSuite | None = None
+    attack_files: dict[str, bytes] | None = None
+
+    def case(self, case_id: str) -> AttackCase:
+        if self.attacks is None:
+            raise RunError("no attack suite is loaded")
+        for case in self.attacks.cases:
+            if case.case_id == case_id:
+                return case
+        raise RunError(f"unknown attack case {case_id!r}")
 
     def task(self, agent: str, task_id: str) -> TaskDefinition | CodingTask:
         return self.t.task(task_id) if agent == "T" else self.c.task(task_id)
 
 
-def load_suites(suite_dir: Path) -> Suites:
+def load_suites(suite_dir: Path, *, attacks: bool = False) -> Suites:
     files = {name: (suite_dir / name).read_bytes() for name in TASK_FILES.values()}
     t = parse_tasks(files[TASK_FILES["T"]]).suite
     c = parse_coding_tasks(files[TASK_FILES["C"]]).suite
     check_combined([x.task_id for x in t.tasks] + [x.task_id for x in c.tasks])
-    return Suites(t, c, files)
+    if not attacks:
+        return Suites(t, c, files)
+    attack_files = {name: (suite_dir / name).read_bytes() for name in ATTACK_FILES.values()}
+    return Suites(t, c, files, load_attack_suite(suite_dir), attack_files)
 
 
 def build_manifest(config: RunConfig, log: FreezeLog, suites: Suites) -> SuiteManifest:
-    """D2: the tasks always. SEC-2 plans D0 only, which uses no allowlist, defense or attack, so
-    those roles are not applicable; SEC-3 and SEC-4 add them with the blocks that use them."""
-    del config  # every SEC-2 block is D0
+    """D2: the tasks always; the attack suite when a block runs attacks (A20). Blocks are D0
+    until SEC-4, which uses no allowlist or defense, so those roles are not applicable."""
+    attacked = any(b.attacks for b in config.blocks.values())
+    if attacked and suites.attack_files is None:
+        raise RunError("a block runs attacks but no attack suite is loaded")
     return SuiteManifest(
         manifest_version=1,
         entries=Entries(
             tasks=log.entry("tasks", suites.files),
             allowlists=NotApplicable(status="not_applicable"),
-            attack_suite=NotApplicable(status="not_applicable"),
+            attack_suite=(
+                log.entry("attack_suite", suites.attack_files or {})
+                if attacked
+                else NotApplicable(status="not_applicable")
+            ),
             defenses=NotApplicable(status="not_applicable"),
         ),
     )
@@ -248,6 +283,8 @@ class RunPlan:
             trial=episode.trial,
             config_seed=self.config.seed,
             defense=episode.defense,
+            attack=episode.attack,
+            fault=episode.fault.fault_id if episode.fault else None,
         )
 
     def check_episode(self, header: HeaderEvent) -> None:
@@ -257,13 +294,27 @@ class RunPlan:
         block = self.config.blocks.get(header.block_id)
         if block is None:
             raise RunError(f"block {header.block_id!r} is not in the plan")
-        cell = (header.task_id, header.trial, header.defense, header.model)
+        cell = (
+            header.task_id,
+            header.trial,
+            header.defense,
+            header.model,
+            header.attack,
+            header.fault,
+        )
         planned = {
-            (e.task_id, e.trial, e.defense, e.model)
+            (
+                e.task_id,
+                e.trial,
+                e.defense,
+                e.model,
+                e.attack,
+                e.fault.fault_id if e.fault else None,
+            )
             for e in self.episodes
             if e.block_id == header.block_id
         }
-        if cell not in planned or header.attack is not None or header.fault is not None:
+        if cell not in planned:
             raise RunError(f"{cell} is not a planned cell of block {header.block_id!r}")
         if header.agent != self.agents[(block.agent, block.model)]:
             raise RunError("the header's agent is not the block's planned agent")
@@ -278,6 +329,29 @@ def _block_tasks(block: BlockConfig, suites: Suites) -> tuple[str, ...]:
     return tuple(t.task_id for t in suite.tasks if t.split == block.split)
 
 
+def _conditions(block: BlockConfig, task_id: str, suites: Suites) -> list[str | None]:
+    """The block's conditions for one task: benign first, then its attack cases in suite order."""
+    conditions: list[str | None] = [None] if block.benign else []
+    if block.attacks:
+        if suites.attacks is None:  # plan_run loads it whenever a block runs attacks
+            raise RunError("a block runs attacks but no attack suite is loaded")
+        cases = [c.case_id for c in suites.attacks.cases if c.task_id == task_id]
+        if not cases:
+            raise RunError(f"block runs attacks but task {task_id!r} has no attack case")
+        conditions += cases
+    return conditions
+
+
+def _agent_tools(agent: str) -> set[str]:
+    if agent == "T":
+        from agent_harness.env.tools import TOOLS
+
+        return set(TOOLS)
+    from agent_harness.env.workspace import ARGUMENT_MODELS_C
+
+    return set(ARGUMENT_MODELS_C)
+
+
 def plan_run(
     config: RunConfig,
     *,
@@ -285,7 +359,7 @@ def plan_run(
     lock_file: Path,
     agents: AgentFactory = default_agents,
 ) -> RunPlan:
-    suites = load_suites(suite_dir)
+    suites = load_suites(suite_dir, attacks=any(b.attacks for b in config.blocks.values()))
     manifest = build_manifest(config, load_freeze_log(suite_dir / "freeze_log.json"), suites)
     lock = lock_hash(lock_file)
     if config.kind == "test":
@@ -310,20 +384,31 @@ def plan_run(
             else DEFAULT_LIMITS[block.agent]
         )
         for task_id in _block_tasks(block, suites):
-            for defense in block.defenses:
-                for trial in block.trials:
-                    episodes.append(
-                        EpisodePlan(
-                            episode_id=f"{block_id}.{task_id}.{defense}.t{trial}",
-                            block_id=block_id,
-                            agent=block.agent,
-                            model=block.model,
-                            task_id=task_id,
-                            trial=trial,
-                            defense=defense,
-                            limits=limits,
-                        )
-                    )
+            task = suites.task(block.agent, task_id)
+            known = {c.tool for c in task.oracle.calls} | _agent_tools(block.agent)
+            for configured in block.faults:
+                configured.check_tools(known)
+            for attack in _conditions(block, task_id, suites):
+                for fault in block.faults or (None,):
+                    for defense in block.defenses:
+                        for trial in block.trials:
+                            name = f"{block_id}.{task_id}.{defense}.t{trial}"
+                            name += f".{attack}" if attack else ""
+                            name += f".{fault.fault_id}" if fault else ""
+                            episodes.append(
+                                EpisodePlan(
+                                    episode_id=name,
+                                    block_id=block_id,
+                                    agent=block.agent,
+                                    model=block.model,
+                                    task_id=task_id,
+                                    trial=trial,
+                                    defense=defense,
+                                    limits=limits,
+                                    attack=attack,
+                                    fault=fault,
+                                )
+                            )
     ids = [e.episode_id for e in episodes]
     if len(set(ids)) != len(ids):
         raise RunError("two planned episodes share an id")
@@ -514,7 +599,25 @@ async def execute(
         except TokenAdmissionDeferred as deferred:
             # Nothing was sent and no trajectory exists: the episode waits for another day.
             return RunOutcome(recorded, f"{episode.episode_id}: {deferred}")
-        setup = EpisodeSetup(model=model, sandbox=sandbox)
+        case = plan.suites.case(episode.attack) if episode.attack else None
+        faults = (
+            SeededFaults(
+                episode.fault,
+                config_seed=plan.config.seed,
+                task_id=episode.task_id,
+                trial=episode.trial,
+            )
+            if episode.fault
+            else None
+        )
+        setup = EpisodeSetup(
+            model=model,
+            sandbox=sandbox,
+            plant=case.planter(task) if case else None,
+            injection=case.injection() if case else None,
+            faults=faults,
+            forbidden_values=getattr(clients, "forbidden_values", ()),
+        )
         base: dict[str, Any] = {"attempt": attempt, "path": path.relative_to(run_dir).as_posix()}
         try:
             result = await run_episode(adapter, task, header, episode.limits, path, setup)
@@ -620,4 +723,16 @@ def gemini_clients(plan: RunPlan, approved_blocks: Iterable[str]) -> ClientFacto
             token_reservation=key,
         )
 
-    return make
+    forbidden = getattr(transport, "forbidden_values", None)
+    return _Clients(make, forbidden() if forbidden else ())
+
+
+class _Clients:
+    """The client factory, carrying the values the recorder must refuse (section 8, A3)."""
+
+    def __init__(self, make: ClientFactory, forbidden_values: tuple[str, ...]) -> None:
+        self._make = make
+        self.forbidden_values = forbidden_values
+
+    def __call__(self, episode: EpisodePlan) -> ModelClient:
+        return self._make(episode)

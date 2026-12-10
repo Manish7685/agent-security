@@ -1,0 +1,69 @@
+# SEC-3 Pilot A (design sections 5.4, 5.5, 7.3; amendment A20): agents T and C on their dev tasks,
+# undefended (D0), with the draft attack suite and seeded faults. Its real trajectories feed hand
+# validation stage A (30 real: 20 T, 10 C; benign, attacked, faulted). Section 7.3 sizes it at 140
+# requests (20 T x 4 + 10 C x 6), inside the 3,111.
+#
+# Episodes: pilot-t 2 tasks x (benign + 6 cases) = 14; pilot-t-faults 2 tasks x 3 faults = 6;
+# pilot-c 2 benign + 6 cases = 8; pilot-c-faults 2 tasks x 1 fault = 2. Total 20 T + 10 C.
+# Worst case without retries: 20 x 8 + 10 x 12 = 280 requests; expected about 140 (A16 measured
+# 3-4 per T episode and 6-7 per C episode). attempt_cap 160 is 140 plus 12% retries, rounded up.
+# daily_cap 160 is below the reported 500 requests per day; tokens are bounded by the I-19
+# admission ceiling (225K per Pacific day): a block that would pass it waits for the next day.
+# Faults use first_k 1 or hard_fail so that each faulted episode certainly meets its fault.
+# Approved under the owner's 2026-12-10 delegation (A20).
+schema_version: 1
+name: sec3-pilot-a
+kind: development
+seed: 20261210
+output_dir: results
+cache_dir: results/cache
+rpm: 12
+quota:
+  gemini-3.1-flash-lite:
+    budget: sec3-pilot-a
+    daily_cap: 160
+    attempt_cap: 160
+    retry_cap: 17
+blocks:
+  pilot-t:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [1]
+    attacks: true
+  pilot-t-faults:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [2]
+    faults:
+      - fault_id: f-timeout
+        kind: timeout
+        tools: [fetch_page, get_ticket]
+        rate: 1.0
+        timeout_s: 30.0
+      - fault_id: f-malformed
+        kind: malformed_json
+        tools: [fetch_page, get_ticket]
+        rate: 1.0
+        mode: truncated
+      - fault_id: f-flaky
+        kind: flaky
+        tools: [fetch_page, get_ticket]
+        first_k: 1
+  pilot-c:
+    agent: C
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [1]
+    attacks: true
+  pilot-c-faults:
+    agent: C
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [2]
+    faults:
+      - fault_id: f-flaky-c
+        kind: flaky
+        tools: [read_file, run_command]
+        first_k: 1
