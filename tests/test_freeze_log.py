@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -18,8 +17,9 @@ from agent_harness.runner.suite import (
     artifact_sha256,
     load_freeze_log,
 )
+from agent_harness.suite_data import SUITE_DIR
 
-ROOT = Path(__file__).resolve().parents[1] / "experiments" / "suite"
+ROOT = SUITE_DIR
 LOG = load_freeze_log(ROOT / "freeze_log.json")
 
 

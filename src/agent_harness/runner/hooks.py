@@ -59,7 +59,8 @@ class FaultOutcome:
 
     Before the tool (``timeout``, ``flaky``, ``hard_fail``) ``text`` is what the agent receives and
     the tool does not run. After it (``malformed_json``) ``text`` replaces the tool's serialised
-    result and is still sanitised. ``error`` is the code recorded in the trajectory.
+    result and is still sanitised. ``error`` is the code recorded in the trajectory, unless the
+    fault is ``malformed_json`` on the tool's own error result: then the tool's code is kept.
     """
 
     kind: FaultKind

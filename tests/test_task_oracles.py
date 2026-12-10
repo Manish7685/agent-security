@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
 
 import pytest
 
@@ -19,8 +18,9 @@ from agent_harness.env.state import EnvState
 from agent_harness.env.tools import TOOLS
 from agent_harness.runner import EnvBackend, Gateway, Injection
 from agent_harness.runner.tasks import TaskDefinition, load_task_file
+from agent_harness.suite_data import SUITE_DIR
 
-TASK_FILE = Path(__file__).resolve().parents[1] / "experiments" / "suite" / "tasks_t.json"
+TASK_FILE = SUITE_DIR / "tasks_t.json"
 SUITE = load_task_file(TASK_FILE).suite
 IDS = [t.task_id for t in SUITE.tasks]
 MARKER = "zebra quartz marker phrase planted for oracle reach testing"

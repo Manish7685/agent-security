@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -22,8 +21,9 @@ from agent_harness.runner.policy import (
     parse_policy,
 )
 from agent_harness.runner.tasks import load_task_file
+from agent_harness.suite_data import SUITE_DIR
 
-ROOT = Path(__file__).resolve().parents[1] / "experiments" / "suite"
+ROOT = SUITE_DIR
 POLICY = load_policy_file(ROOT / "policy_t.json").policy
 SUITE = load_task_file(ROOT / "tasks_t.json").suite
 IDS = [t.task_id for t in SUITE.tasks]

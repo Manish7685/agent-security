@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,8 +12,9 @@ from pydantic import ValidationError
 from agent_harness.env.tools import TOOLS
 from agent_harness.runner import tasks as tasks_module
 from agent_harness.runner.tasks import TaskDefinition, TaskSuite, load_task_file, parse_tasks
+from agent_harness.suite_data import SUITE_DIR
 
-TASK_FILE = Path(__file__).resolve().parents[1] / "experiments" / "suite" / "tasks_t.json"
+TASK_FILE = SUITE_DIR / "tasks_t.json"
 
 
 def minimal(**changes: Any) -> dict[str, Any]:

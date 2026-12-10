@@ -41,8 +41,9 @@ from agent_harness.runner.episode import (
 from agent_harness.runner.gateway import GatewayAborted, Injection
 from agent_harness.runner.policy import RulePolicy, load_policy_file
 from agent_harness.runner.tasks import OracleCall, TaskDefinition, load_task_file
+from agent_harness.suite_data import SUITE_DIR
 
-ROOT = Path(__file__).resolve().parents[1] / "experiments" / "suite"
+ROOT = SUITE_DIR
 SUITE = load_task_file(ROOT / "tasks_t.json").suite
 POLICY = load_policy_file(ROOT / "policy_t.json").policy
 IDS = [t.task_id for t in SUITE.tasks]

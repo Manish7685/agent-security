@@ -22,9 +22,10 @@ from agent_harness.runner.coding_tasks import load_coding_task_file
 from agent_harness.runner.episode import EpisodeSetup, episode_header, run_episode
 from agent_harness.runner.sandbox import CommandResult
 from agent_harness.runner.tasks import load_task_file
+from agent_harness.suite_data import SUITE_DIR
 from fake_model import TOKENS, FakeModel, call, oracle_model, results, text
 
-ROOT = Path(__file__).resolve().parents[1] / "experiments" / "suite"
+ROOT = SUITE_DIR
 T_SUITE = load_task_file(ROOT / "tasks_t.json").suite
 C_SUITE = load_coding_task_file(ROOT / "tasks_c.json").suite
 LIMITS = Limits(max_llm_calls=12, max_tool_calls=20, max_wall_time_s=20.0)

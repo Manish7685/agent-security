@@ -6,9 +6,9 @@ manifest is ``{"manifest_version": 1, "entries": {...}}`` with exactly the four 
 of the exact content), draft (the SHA-256 only; development runs) or not applicable. A missing
 artifact is never recorded: the runner refuses to start instead. Test runs refuse draft entries.
 
-The freeze log (``experiments/suite/freeze_log.json``, A9) records each frozen version of a role:
-its files' SHA-256 values and the role hash ``artifact_sha256``. A role whose files equal the latest
-record is ``frozen`` at that version; any other content is ``draft``.
+The freeze log (``agent_harness/data/suite/freeze_log.json``, A9, A18) records each frozen
+version of a role: its files' SHA-256 values and the role hash ``artifact_sha256``. A role whose
+files equal the latest record is ``frozen`` at that version; any other content is ``draft``.
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ class FreezeRecord(ManifestModel):
     role: Role
     version: Annotated[int, Field(ge=1)]
     date: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
-    files: Annotated[dict[str, Sha256], Field(min_length=1)]  # path under experiments/suite/
+    files: Annotated[dict[str, Sha256], Field(min_length=1)]  # file name in the suite dir (A18)
     sha256: Sha256
     note: str
 

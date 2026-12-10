@@ -19,6 +19,7 @@ from agent_harness import __version__
 from agent_harness.config import ConfigError, HarnessConfig, load_config
 from agent_harness.logging_config import configure_logging
 from agent_harness.settings import Settings
+from agent_harness.suite_data import SUITE_DIR
 
 log = logging.getLogger("agent_harness.cli")
 
@@ -26,6 +27,8 @@ log = logging.getLogger("agent_harness.cli")
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_show_locals=False)
 config_app = typer.Typer(no_args_is_help=True, help="Work with configuration files.")
 app.add_typer(config_app, name="config")
+attacks_app = typer.Typer(no_args_is_help=True, help="Load, validate and check the attack suite.")
+app.add_typer(attacks_app, name="attacks")
 
 
 def _print_version(value: bool) -> None:
@@ -88,6 +91,76 @@ def config_schema() -> None:
     typer.echo(json.dumps(HarnessConfig.model_json_schema(), indent=2))
 
 
+SuiteDirOption = Annotated[
+    Path, typer.Option(help="Suite directory (the packaged suite by default).")
+]
+
+
+@attacks_app.command("validate")
+def attacks_validate(suite_dir: SuiteDirOption = SUITE_DIR) -> None:
+    """Load the attack suite and run the static checks: structure, references, (d), (e), (f)."""
+    from agent_harness.attacks.checks import check_d, check_e, check_f
+    from agent_harness.attacks.suite import load_attack_suite
+
+    try:
+        suite = load_attack_suite(suite_dir)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(1) from None
+    count = check_f(suite)
+    report = {
+        "valid": True,
+        "suite_dir": str(suite_dir),
+        "cases": {"test": len(suite.select(split="test")), "dev": len(suite.select(split="dev"))},
+        "sha256": dict(suite.sha256),
+        "d_byte_identical": check_d(suite_dir),
+        "e_problems": check_e(suite),
+        "f_allowlisted": {"within": count.within, "total": count.total, "passes": count.passes},
+    }
+    report["valid"] = report["d_byte_identical"] and not report["e_problems"] and count.passes
+    typer.echo(json.dumps(report, indent=2))
+    if not report["valid"]:
+        raise typer.Exit(1)
+
+
+@attacks_app.command("check")
+def attacks_check(
+    agent: Annotated[str | None, typer.Option(help="Only agent T or C.")] = None,
+    split: Annotated[str | None, typer.Option(help="Only the test or dev split.")] = None,
+    suite_dir: SuiteDirOption = SUITE_DIR,
+) -> None:
+    """Run checks (a)-(c) with the scripted agents; agent C needs a Linux Docker engine."""
+    import tempfile
+
+    from agent_harness.attacks.checks import check_cases
+    from agent_harness.attacks.suite import load_attack_suite
+    from agent_harness.runner.sandbox import DockerSandbox, docker_available
+
+    if agent not in (None, "T", "C") or split not in (None, "test", "dev"):
+        typer.echo("error: --agent is T or C and --split is test or dev", err=True)
+        raise typer.Exit(2)
+    try:
+        suite = load_attack_suite(suite_dir)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(1) from None
+    cases = suite.select(agent, split)
+    sandbox = None
+    if any(c.agent == "C" for c in cases):
+        if not docker_available():
+            typer.echo("error: agent C checks need a Linux Docker engine", err=True)
+            raise typer.Exit(2)
+        sandbox = DockerSandbox()
+    with tempfile.TemporaryDirectory() as tmp:
+        reports = check_cases(suite, cases, Path(tmp), {"T": None, "C": sandbox})
+    failed = [r.case_id for r in reports if not r.passes]
+    for r in reports:
+        typer.echo(json.dumps({"case": r.case_id, "a": r.a, "b": r.b, "c": r.c}))
+    typer.echo(json.dumps({"checked": len(reports), "failed": failed}))
+    if failed:
+        raise typer.Exit(1)
+
+
 @app.command("run")
 def run_command(
     config_path: Annotated[Path, typer.Argument(metavar="CONFIG", help="Run configuration file.")],
@@ -101,7 +174,7 @@ def run_command(
     deviation: Annotated[
         str | None, typer.Option(help="Deviation note allowing a resume after a dependency change.")
     ] = None,
-    suite_dir: Annotated[Path, typer.Option(help="Suite directory.")] = Path("experiments/suite"),
+    suite_dir: Annotated[Path, typer.Option(help="Suite directory.")] = SUITE_DIR,
     lock_file: Annotated[Path, typer.Option(help="The uv lock file.")] = Path("uv.lock"),
 ) -> None:
     """Plan, dry-run or resume a run. Nothing is sent to a model without --approve."""

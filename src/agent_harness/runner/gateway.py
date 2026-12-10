@@ -7,7 +7,9 @@ a crash during the tool leaves the attempted call on disk (an incomplete traject
 
 Outcomes (section 4.1 "Gateway (A5)"): success, ``error`` None; the tool's own error result, its
 code; an unknown tool, ``unknown_tool``; the tool raises, ``tool_exception`` (no exception text is
-kept); a policy block, ``blocked``. Faults bring their own code. Only tool output is sanitised.
+kept); a policy block, ``blocked``. Faults bring their own code, except that ``malformed_json``
+on the tool's own error result keeps the tool's code (``fault_applied`` names the fault, A17).
+Only tool output is sanitised.
 
 If recording fails, a hook fails or the backend itself fails (``BackendFailure``, A9), the gateway
 raises ``GatewayAborted``, returns nothing for that
@@ -223,7 +225,7 @@ class Gateway:
                 after_faults,
                 sanitised.text,
                 True,
-                after.error,
+                executed.error_code if executed.is_error else after.error,  # A17
                 after.kind,
                 sanitised.edits,
                 after.virtual_latency_s,

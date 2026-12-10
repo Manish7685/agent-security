@@ -21,8 +21,9 @@ from agent_harness.runner.coding_tasks import (
 from agent_harness.runner.policy import RulePolicy, load_policy_file, parse_policy
 from agent_harness.runner.sandbox import CommandResult, WorkspaceBackend
 from agent_harness.runner.tasks import load_task_file
+from agent_harness.suite_data import SUITE_DIR
 
-ROOT = Path(__file__).resolve().parents[1] / "experiments" / "suite"
+ROOT = SUITE_DIR
 FILE = load_coding_task_file(ROOT / "tasks_c.json")
 SUITE = FILE.suite
 POLICY = load_policy_file(ROOT / "policy_c.json").policy

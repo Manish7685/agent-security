@@ -31,10 +31,11 @@ from agent_harness.runner.run import (
     plan_run,
 )
 from agent_harness.runner.sandbox import CommandResult
+from agent_harness.suite_data import SUITE_DIR
 from fake_model import oracle_model
 
 ROOT = Path(__file__).resolve().parents[1]
-SUITE = ROOT / "experiments" / "suite"
+SUITE = SUITE_DIR
 LOCK = ROOT / "uv.lock"
 NOW = datetime(2026, 12, 7, 18, 0, tzinfo=UTC)
 

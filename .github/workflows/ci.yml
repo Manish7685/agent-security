@@ -76,6 +76,13 @@ jobs:
           wheel="$(cd "$RUNNER_TEMP" && "$RUNNER_TEMP/wheel-env/$b/python" -m agent_harness.runner.identity)"
           echo "checkout $checkout"; echo "wheel    $wheel"
           test "$checkout" = "$wheel"
+      - name: The installed wheel ships and validates the attack suite outside the checkout (design 4.9, A18)
+        shell: bash
+        run: |
+          if [ -d "$RUNNER_TEMP/wheel-env/Scripts" ]; then b=Scripts; else b=bin; fi
+          uv run --locked python -c "import glob, sys, zipfile; names = set(zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist()); need = {f'agent_harness/data/suite/{n}.json' for n in ('tasks_t', 'tasks_c', 'policy_t', 'policy_c', 'freeze_log', 'attacks_t', 'attacks_c')}; missing = sorted(need - names); print('missing', missing); sys.exit(1 if missing else 0)"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/wheel-env/$b/agent-harness" attacks validate
       - name: pip install -e . works without uv
         shell: bash
         run: |

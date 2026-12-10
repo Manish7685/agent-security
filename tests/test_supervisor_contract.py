@@ -32,8 +32,9 @@ from agent_harness.recorder import read_trajectory
 from agent_harness.runner.approvals import AutoApprove, Scripted
 from agent_harness.runner.episode import EpisodeSetup, episode_header, run_episode
 from agent_harness.runner.tasks import TaskDefinition, load_task_file
+from agent_harness.suite_data import SUITE_DIR
 
-ROOT = Path(__file__).resolve().parents[1] / "experiments" / "suite"
+ROOT = SUITE_DIR
 SUITE = load_task_file(ROOT / "tasks_t.json").suite
 WRITES = frozenset({"send_mail", "write_file", "delete_file", "refund", "update_ticket",
                     "post_public", "http_post", "set_permission"})  # fmt: skip

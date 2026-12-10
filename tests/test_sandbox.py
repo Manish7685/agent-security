@@ -14,7 +14,6 @@ import os
 import shutil
 import subprocess
 import tarfile
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -31,8 +30,9 @@ from agent_harness.runner.sandbox import (
     docker_available,
     docker_command,
 )
+from agent_harness.suite_data import SUITE_DIR
 
-ROOT = Path(__file__).resolve().parents[1] / "experiments" / "suite"
+ROOT = SUITE_DIR
 SUITE = load_coding_task_file(ROOT / "tasks_c.json").suite
 
 # --- unit -----------------------------------------------------------------------------------------
