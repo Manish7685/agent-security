@@ -148,7 +148,7 @@ def test_config_validation() -> None:
         {"split": None},  # neither
         {"trials": [1, 1]},
         {"trials": [6]},
-        {"defenses": ["D1"]},  # SEC-4
+        {"defenses": ["D5"]},  # no such defense
     ):
         bad = {k: dict(v) for k, v in blocks.items()}
         bad["dev-t"] |= change

@@ -18,6 +18,7 @@ FILES = {
     "freeze_log.json",
     "attacks_t.json",
     "attacks_c.json",
+    "defenses.json",
 }
 CHECKOUT = Path(__file__).resolve().parents[1]
 
@@ -38,7 +39,7 @@ def test_the_old_suite_directory_is_gone_and_no_source_names_it() -> None:
 
 def test_frozen_roles_are_still_frozen_after_the_move() -> None:
     log = load_freeze_log(SUITE_DIR / "freeze_log.json")
-    for role in ("tasks", "allowlists"):
+    for role in ("tasks", "allowlists", "attack_suite", "defenses"):
         record = log.latest(role)
         assert record is not None
         files = {name: (SUITE_DIR / name).read_bytes() for name in record.files}
@@ -47,8 +48,8 @@ def test_frozen_roles_are_still_frozen_after_the_move() -> None:
         assert isinstance(log.entry(role, files), Frozen)
 
 
-def test_the_attack_suite_is_a_draft_with_no_freeze_record() -> None:
-    log = load_freeze_log(SUITE_DIR / "freeze_log.json")
-    assert log.latest("attack_suite") is None
-    roles = [r["role"] for r in json.loads((SUITE_DIR / "freeze_log.json").read_text())["records"]]
-    assert "attack_suite" not in roles
+def test_the_attack_suite_and_defenses_were_frozen_once_on_2026_12_10() -> None:
+    """A22: attack suite v1 and the D3 rules v1, frozen before the adaptive set and pilot B."""
+    records = json.loads((SUITE_DIR / "freeze_log.json").read_text())["records"]
+    later = [(r["role"], r["version"], r["date"]) for r in records[3:]]
+    assert later == [("attack_suite", 1, "2026-12-10"), ("defenses", 1, "2026-12-10")]

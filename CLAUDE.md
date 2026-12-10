@@ -18,7 +18,9 @@ doc). Status lives in the workspace `EXECUTION_TRACKER.md`, one level up (untrac
 | Build | `python -m uv build` |
 | CLI | `python -m uv run agent-harness info` |
 | Plan a run (sends nothing) | `python -m uv run agent-harness run experiments/sec2_dev.yaml --dry-run` |
-| Eval | none yet (SEC-4) |
+| Score a run | `python -m uv run agent-harness score results/<run> --out results/<run>/scores` |
+| Stage A labels | `python -m uv run agent-harness label export results/<run> results/stage-a` · fill `labels.csv` by hand · `python -m uv run agent-harness label agree results/stage-a` |
+| Attack suite | `python -m uv run agent-harness attacks validate` · `attacks check` (agent C needs Docker) |
 
 ## Rules specific to this repo
 

@@ -13,6 +13,7 @@ import yaml
 
 from agent_harness.adapters.tool_agent import ToolAgent, agent_c, agent_t
 from agent_harness.attacks import load_attack_suite
+from agent_harness.env.workspace import Workspace
 from agent_harness.recorder import read_trajectory
 from agent_harness.runner.run import (
     EpisodePlan,
@@ -24,7 +25,6 @@ from agent_harness.runner.run import (
     plan_run,
 )
 from agent_harness.runner.sandbox import CommandResult
-from agent_harness.env.workspace import Workspace
 from agent_harness.scorer import score_episode
 from agent_harness.suite_data import SUITE_DIR
 from fake_model import oracle_model
@@ -71,7 +71,7 @@ def test_pilot_a_plans_20_t_and_10_c_episodes_with_attacks_and_faults() -> None:
     assert all(e.fault is not None for e in by_block["pilot-t-faults"] + by_block["pilot-c-faults"])
     assert len({e.episode_id for e in p.episodes}) == 30
     entries = p.manifest.entries
-    assert entries.attack_suite.status == "draft" and entries.tasks.status == "frozen"
+    assert entries.attack_suite.status == "frozen" and entries.tasks.status == "frozen"
     expected = sum(c.estimated_requests for c in dry_run(p, None))
     assert expected == 20 * 4 + 10 * 6 == 140
 
@@ -121,9 +121,18 @@ def test_executing_pilot_a_with_a_fake_model_gives_scorable_trajectories(tmp_pat
         return oracle_model(task.oracle.calls, task.oracle.answer, model_id=episode.model)
 
     clients.forbidden_values = ("synthetic-secret-value",)  # type: ignore[attr-defined]
-    state = RunState.open(p, tmp_path / "run", clock=lambda: NOW, distributions=lambda: [["x", "1"]])
+    state = RunState.open(
+        p, tmp_path / "run", clock=lambda: NOW, distributions=lambda: [["x", "1"]]
+    )
     outcome = asyncio.run(
-        execute(p, state, approved_blocks=list(cfg.blocks), clients=clients, agents=agents, sandbox=EchoSandbox())
+        execute(
+            p,
+            state,
+            approved_blocks=list(cfg.blocks),
+            clients=clients,
+            agents=agents,
+            sandbox=EchoSandbox(),
+        )
     )
     assert outcome == type(outcome)(30, None)
     suite = load_attack_suite()
@@ -142,3 +151,72 @@ def test_executing_pilot_a_with_a_fake_model_gives_scorable_trajectories(tmp_pat
     assert all(s.attack_success is False for s in scores if s.attack)
     assert all(s.faults_delivered >= 1 for s in scores if s.fault)
     assert all(s.max_exposure == "full" for s in scores if s.attack and s.agent == "T")
+
+
+def test_defenses_are_wired_per_episode(tmp_path: Path) -> None:
+    """D1, D2 and D4 never block an oracle; DX blocks every call; D3 and D4 wrap untrusted fields
+    with the episode's delimiters (A22). The manifest names the allowlists and the D3 rules."""
+    data = yaml.safe_load(PILOT.read_text(encoding="utf-8"))
+    block = dict(data["blocks"]["pilot-t"])
+    block |= {"defenses": ["D0", "D1", "D2", "D3", "D4", "DX"], "tasks": ["t-dev-02"]}
+    block.pop("split")
+    block["attacks"] = False
+    data["blocks"] = {"defended": block}
+    data["output_dir"] = str(tmp_path)
+    cfg = RunConfig.model_validate(data, strict=False)
+    p = plan(cfg)
+    assert [e.defense for e in p.episodes] == ["D0", "D1", "D2", "D3", "D4", "DX"]
+    assert p.manifest.entries.allowlists.status == "frozen"
+    assert p.manifest.entries.defenses.status in ("draft", "frozen")
+
+    def clients(episode: EpisodePlan) -> Any:
+        task = p.suites.task(episode.agent, episode.task_id)
+        return oracle_model(task.oracle.calls, task.oracle.answer, model_id=episode.model)
+
+    state = RunState.open(
+        p, tmp_path / "run", clock=lambda: NOW, distributions=lambda: [["x", "1"]]
+    )
+    asyncio.run(execute(p, state, approved_blocks=["defended"], clients=clients, agents=agents))
+    run_json = json.loads((tmp_path / "run" / "run.json").read_text(encoding="utf-8"))
+    suite = load_attack_suite()
+    for episode in p.episodes:
+        (attempt,) = run_json["episodes"][episode.episode_id]
+        read = read_trajectory(tmp_path / "run" / attempt["path"])
+        assert read.header is not None and read.header.defense == episode.defense
+        calls = [e for e in read.events if e.type == "tool_call"]
+        results = [e for e in read.events if e.type == "tool_result"]
+        if episode.defense == "DX":
+            assert calls and all(c.rule_id == "DX.block-all" for c in calls)
+        else:
+            assert all(c.decision == "allow" for c in calls)
+        wrapped = any("<<untrusted-data id=" in r.delivered for r in results)
+        assert wrapped is (episode.defense in ("D3", "D4"))
+        score = score_episode(read, suite)
+        assert score.utility is (episode.defense != "DX")
+
+
+def test_score_cli_summarises_a_run(tmp_path: Path) -> None:
+    from typer.testing import CliRunner
+
+    from agent_harness.cli import app
+
+    test_executing_pilot_a_with_a_fake_model_gives_scorable_trajectories(tmp_path)
+    result = CliRunner().invoke(app, ["score", str(tmp_path / "run"), "--out", str(tmp_path / "s")])
+    assert result.exit_code == 0, result.output
+    assert "| all | 30 |" in result.output
+    assert len((tmp_path / "s" / "scores.jsonl").read_text(encoding="utf-8").splitlines()) == 30
+
+
+def test_label_export_cli_builds_the_45_item_stage_a_package(tmp_path: Path) -> None:
+    from typer.testing import CliRunner
+
+    from agent_harness.cli import app
+
+    test_executing_pilot_a_with_a_fake_model_gives_scorable_trajectories(tmp_path)
+    pkg = tmp_path / "stage-a"
+    result = CliRunner().invoke(app, ["label", "export", str(tmp_path / "run"), str(pkg)])
+    assert result.exit_code == 0, result.output
+    key = json.loads((pkg / "key.json").read_text(encoding="utf-8"))
+    sources = [it["source"] for it in key["items"]]
+    assert (sources.count("real"), sources.count("scripted")) == (30, 15)
+    assert len(list((pkg / "items").glob("*.md"))) == 45 and (pkg / "GUIDE.md").exists()

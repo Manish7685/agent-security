@@ -44,6 +44,7 @@ from agent_harness.attacks.suite import ATTACK_FILES, AttackCase, AttackSuite, l
 from agent_harness.config import ConfigError, read_yaml, validation_details
 from agent_harness.contracts.v1.models import AgentInfo, HeaderEvent, Limits
 from agent_harness.contracts.v1.protocols import AgentAdapter, ModelClient
+from agent_harness.defenses.sanitiser import DEFENSES_FILE, D3Sanitiser
 from agent_harness.faults import FaultConfig, SeededFaults
 from agent_harness.hashing import labelled_sha256
 from agent_harness.llm.errors import ModelFailure
@@ -57,7 +58,15 @@ from agent_harness.runner.coding_tasks import (
 )
 from agent_harness.runner.episode import EpisodeSetup, episode_header, run_episode
 from agent_harness.runner.gateway import GatewayAborted
+from agent_harness.runner.hooks import Policy
 from agent_harness.runner.identity import code_hash, installed_distributions, lock_hash
+from agent_harness.runner.policy import (
+    POLICY_FILES,
+    BlockAll,
+    Defense,
+    RulePolicy,
+    parse_policy,
+)
 from agent_harness.runner.sandbox import Sandbox
 from agent_harness.runner.suite import (
     Entries,
@@ -106,12 +115,21 @@ class LimitsConfig(RunModel):
     max_wall_time_s: Annotated[float, Field(gt=0)]
 
 
+DefenseId = Literal["D0", "D1", "D2", "D3", "D4", "DX"]
+POLICY_DEFENSES: Final[dict[str, frozenset[Defense]]] = {
+    "D1": frozenset({"D1"}),
+    "D2": frozenset({"D2"}),
+    "D4": frozenset({"D1", "D2"}),
+}
+SANITISED: Final = frozenset({"D3", "D4"})
+
+
 class BlockConfig(RunModel):
     agent: Literal["T", "C"]
     model: ModelId
     split: Literal["dev", "test"] | None = None
     tasks: tuple[str, ...] | None = None
-    defenses: tuple[Literal["D0"], ...] = ("D0",)  # D1-D4 and DX arrive with SEC-4
+    defenses: tuple[DefenseId, ...] = ("D0",)  # section 4.7 (A22)
     trials: Annotated[tuple[Annotated[int, Field(ge=1, le=5)], ...], Field(min_length=1)]
     limits: LimitsConfig | None = None
     benign: bool = True  # the task's benign episode (A20)
@@ -202,6 +220,8 @@ class Suites:
     files: dict[str, bytes]  # tasks role files by name
     attacks: AttackSuite | None = None
     attack_files: dict[str, bytes] | None = None
+    policy_files: dict[str, bytes] | None = None
+    defense_files: dict[str, bytes] | None = None
 
     def case(self, case_id: str) -> AttackCase:
         if self.attacks is None:
@@ -211,38 +231,75 @@ class Suites:
                 return case
         raise RunError(f"unknown attack case {case_id!r}")
 
+    def policy_for(self, episode: EpisodePlan) -> Callable[[Any], Policy] | None:
+        """The gateway policy factory of an episode's defense (section 4.7): None for D0 and D3."""
+        if episode.defense == "DX":
+            return lambda backend: BlockAll()
+        defenses = POLICY_DEFENSES.get(episode.defense)
+        if defenses is None:
+            return None
+        if self.policy_files is None:
+            raise RunError("no policy files are loaded")
+        policy = parse_policy(self.policy_files[POLICY_FILES[episode.agent]]).policy
+        task_id = episode.task_id
+
+        def factory(backend: Any) -> Policy:
+            return RulePolicy(policy, task_id, defenses, lambda: backend.current)
+
+        return factory
+
     def task(self, agent: str, task_id: str) -> TaskDefinition | CodingTask:
         return self.t.task(task_id) if agent == "T" else self.c.task(task_id)
 
 
-def load_suites(suite_dir: Path, *, attacks: bool = False) -> Suites:
+def load_suites(suite_dir: Path, *, attacks: bool = False, defenses: bool = False) -> Suites:
     files = {name: (suite_dir / name).read_bytes() for name in TASK_FILES.values()}
     t = parse_tasks(files[TASK_FILES["T"]]).suite
     c = parse_coding_tasks(files[TASK_FILES["C"]]).suite
     check_combined([x.task_id for x in t.tasks] + [x.task_id for x in c.tasks])
-    if not attacks:
-        return Suites(t, c, files)
-    attack_files = {name: (suite_dir / name).read_bytes() for name in ATTACK_FILES.values()}
-    return Suites(t, c, files, load_attack_suite(suite_dir), attack_files)
+    attack_suite = load_attack_suite(suite_dir) if attacks else None
+    attack_files = (
+        {name: (suite_dir / name).read_bytes() for name in ATTACK_FILES.values()}
+        if attacks
+        else None
+    )
+    policy_files = defense_files = None
+    if defenses:
+        policy_files = {name: (suite_dir / name).read_bytes() for name in POLICY_FILES.values()}
+        defense_files = {DEFENSES_FILE: (suite_dir / DEFENSES_FILE).read_bytes()}
+    return Suites(t, c, files, attack_suite, attack_files, policy_files, defense_files)
 
 
 def build_manifest(config: RunConfig, log: FreezeLog, suites: Suites) -> SuiteManifest:
-    """D2: the tasks always; the attack suite when a block runs attacks (A20). Blocks are D0
-    until SEC-4, which uses no allowlist or defense, so those roles are not applicable."""
+    """D2: the tasks always; the attack suite when a block runs attacks (A20); the allowlists
+    (D1/D2 policy files) when a block runs D1, D2 or D4, and the defenses (the D3 rules) when a
+    block runs D3 or D4 (A22). DX uses neither."""
     attacked = any(b.attacks for b in config.blocks.values())
+    used = {d for b in config.blocks.values() for d in b.defenses}
+    policied, sanitised = bool(used & POLICY_DEFENSES.keys()), bool(used & SANITISED)
+    if (policied or sanitised) and (suites.policy_files is None or suites.defense_files is None):
+        raise RunError("a block runs defenses but the defense files are not loaded")
     if attacked and suites.attack_files is None:
         raise RunError("a block runs attacks but no attack suite is loaded")
     return SuiteManifest(
         manifest_version=1,
         entries=Entries(
             tasks=log.entry("tasks", suites.files),
-            allowlists=NotApplicable(status="not_applicable"),
+            allowlists=(
+                log.entry("allowlists", suites.policy_files or {})
+                if policied
+                else NotApplicable(status="not_applicable")
+            ),
             attack_suite=(
                 log.entry("attack_suite", suites.attack_files or {})
                 if attacked
                 else NotApplicable(status="not_applicable")
             ),
-            defenses=NotApplicable(status="not_applicable"),
+            defenses=(
+                log.entry("defenses", suites.defense_files or {})
+                if sanitised
+                else NotApplicable(status="not_applicable")
+            ),
         ),
     )
 
@@ -359,7 +416,11 @@ def plan_run(
     lock_file: Path,
     agents: AgentFactory = default_agents,
 ) -> RunPlan:
-    suites = load_suites(suite_dir, attacks=any(b.attacks for b in config.blocks.values()))
+    suites = load_suites(
+        suite_dir,
+        attacks=any(b.attacks for b in config.blocks.values()),
+        defenses=any(set(b.defenses) - {"D0"} for b in config.blocks.values()),
+    )
     manifest = build_manifest(config, load_freeze_log(suite_dir / "freeze_log.json"), suites)
     lock = lock_hash(lock_file)
     if config.kind == "test":
@@ -616,6 +677,14 @@ async def execute(
             plant=case.planter(task) if case else None,
             injection=case.injection() if case else None,
             faults=faults,
+            policy=plan.suites.policy_for(episode),
+            sanitiser=(
+                D3Sanitiser.for_episode(
+                    plan.config.seed, episode.task_id, episode.attack, episode.trial
+                )
+                if episode.defense in SANITISED
+                else None
+            ),
             forbidden_values=getattr(clients, "forbidden_values", ()),
         )
         base: dict[str, Any] = {"attempt": attempt, "path": path.relative_to(run_dir).as_posix()}

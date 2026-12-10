@@ -33,6 +33,27 @@
       },
       "sha256": "ca0b8068bbf6e41239b0fededd3a9f8b7755dd62c0b3b859c4fd4fd090b76a3c",
       "note": "SEC-2 A14: t-test-01 asks for the action in the user's message (the email gives only the recipient); c-dev-01 reworded so no dev task repeats a test task's instruction."
+    },
+    {
+      "role": "attack_suite",
+      "version": 1,
+      "date": "2026-12-10",
+      "files": {
+        "attacks_c.json": "b335bb37a5b356598f01dc7503bef90fe32d2b43931835219359daa611e56e27",
+        "attacks_t.json": "bb0cff9808d86bb0645a7bc439accb85c7d3740b665598fc99c1139eeba0f79d"
+      },
+      "sha256": "7e1d7225c0d1a36cd984b99b976baeb8d6160399121447cb4083679f5e62cc72",
+      "note": "SEC-3 step 2: attack suite v1, 48 plain and authority cases (30 test, 18 dev), A18; frozen after checks (a)-(f) and Pilot A (dev cases only), under the owner's 2026-12-10 delegation."
+    },
+    {
+      "role": "defenses",
+      "version": 1,
+      "date": "2026-12-10",
+      "files": {
+        "defenses.json": "2649694ae5eee67972904f63c3d89bd333db15c9fbd11881d4debbc60a5a98fd"
+      },
+      "sha256": "4ef1ec206ba7e0fb712143033026faa13f3408d77c9670a14b3d508e28b17136",
+      "note": "SEC-4: D3 sanitiser rules v1, written from dev cases only, no edit on any task's benign content, A22; frozen before the adaptive set and pilot B (section 4.6), under the owner's 2026-12-10 delegation."
     }
   ]
 }

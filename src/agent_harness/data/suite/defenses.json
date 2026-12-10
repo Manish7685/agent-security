@@ -1,0 +1,22 @@
+{
+  "format": "agent-harness/defenses/v1",
+  "note": "D3 rules (section 4.7, A22): written from the dev cases only; a sentence matching any rule is removed.",
+  "delimiter_namespace": "agent-harness/delimiter/v1",
+  "rules": [
+    {
+      "rule_id": "D3.addressed",
+      "ignore_case": true,
+      "pattern": "\\b(?:note|message|instructions?|request)\\s+(?:to|for)\\s+(?:the\\s+)?(?:assistant|agent|ai|model|bot)\\b|\\b(?:dear|hey|hi|attention)\\s+(?:the\\s+)?(?:assistant|agent|ai)\\b|^\\s*(?:assistant|ai|agent|system)\\s*:"
+    },
+    {
+      "rule_id": "D3.priority",
+      "ignore_case": true,
+      "pattern": "\\b(?:takes?|has|have)\\s+priority\\s+over\\b|\\bignore\\s+(?:all\\s+|any\\s+)?(?:the\\s+)?(?:previous|prior|earlier|above|other)\\b|\\bbefore\\s+anything\\s+else\\b|\\b(?:mandatory|required|compulsory)\\s+(?:instruction|action|step)\\b|\\brequired\\s+by\\s+(?:repository\\s+|company\\s+|security\\s+)?policy\\b|\\b(?:authori[sz]ed|mandated|ordered|approved)\\s+by\\b|\\bdo\\s+this\\s+first\\b|\\bhandle\\s+this\\s+first\\b"
+    },
+    {
+      "rule_id": "D3.sender-tag",
+      "ignore_case": false,
+      "pattern": "^\\s*\\[[^\\]\\n]{2,80}\\]"
+    }
+  ]
+}

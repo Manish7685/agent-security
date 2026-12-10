@@ -25,6 +25,7 @@ from agent_harness.runner.hooks import ALLOW, Decision
 
 POLICY_FORMAT: Final = "agent-harness/policy/v1"
 Defense = Literal["D1", "D2"]
+POLICY_FILES: Final = {"T": "policy_t.json", "C": "policy_c.json"}  # in the suite directory
 ARGUMENTS: Final[Mapping[str, Mapping[str, type[BaseModel]]]] = {
     "T": ARGUMENT_MODELS,
     "C": ARGUMENT_MODELS_C,

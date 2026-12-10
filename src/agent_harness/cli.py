@@ -10,7 +10,7 @@ import json
 import logging
 import platform
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import typer
 from pydantic import ValidationError
@@ -29,6 +29,8 @@ config_app = typer.Typer(no_args_is_help=True, help="Work with configuration fil
 app.add_typer(config_app, name="config")
 attacks_app = typer.Typer(no_args_is_help=True, help="Load, validate and check the attack suite.")
 app.add_typer(attacks_app, name="attacks")
+label_app = typer.Typer(no_args_is_help=True, help="Hand validation of the scorer (section 5.5).")
+app.add_typer(label_app, name="label")
 
 
 def _print_version(value: bool) -> None:
@@ -158,6 +160,95 @@ def attacks_check(
         typer.echo(json.dumps({"case": r.case_id, "a": r.a, "b": r.b, "c": r.c}))
     typer.echo(json.dumps({"checked": len(reports), "failed": failed}))
     if failed:
+        raise typer.Exit(1)
+
+
+@app.command("score")
+def score_command(
+    run_dir: Annotated[Path, typer.Argument(help="A run directory holding run.json.")],
+    out: Annotated[
+        Path | None, typer.Option(help="Write scores.jsonl and summary.md here.")
+    ] = None,
+    suite_dir: SuiteDirOption = SUITE_DIR,
+) -> None:
+    """Score every recorded episode of a run and print the descriptive summary (A23)."""
+    from agent_harness.attacks.suite import load_attack_suite
+    from agent_harness.scorer.report import markdown, score_run, summarise
+
+    try:
+        scores = score_run(run_dir, load_attack_suite(suite_dir))
+    except (OSError, ValueError) as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(1) from None
+    table = markdown(summarise(scores))
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        lines = "".join(json.dumps(s.as_json(), sort_keys=True) + "\n" for s in scores)
+        (out / "scores.jsonl").write_text(lines, encoding="utf-8", newline="\n")
+        summary = json.dumps(summarise(scores), indent=2, sort_keys=True) + "\n"
+        (out / "summary.json").write_text(summary, encoding="utf-8", newline="\n")
+        (out / "summary.md").write_text(table, encoding="utf-8", newline="\n")
+    typer.echo(table, nl=False)
+
+
+@label_app.command("export")
+def label_export(
+    run_dir: Annotated[Path, typer.Argument(help="The pilot run directory (real trajectories).")],
+    out_dir: Annotated[Path, typer.Argument(help="New directory for the labelling package.")],
+    seed: Annotated[int, typer.Option(help="Seed of the item order.")] = 20261210,
+    suite_dir: SuiteDirOption = SUITE_DIR,
+) -> None:
+    """Write the stage A package: the run's trajectories plus the 15 scripted ones (A21)."""
+    from agent_harness.attacks.suite import load_attack_suite
+    from agent_harness.scorer.labels import GUIDE_NAME, export_stage, scripted_stage_a
+
+    suite = load_attack_suite(suite_dir)
+    record = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    real: list[tuple[Literal["real", "scripted"], Path]] = []
+    for episode_id in sorted(record["episodes"]):
+        recorded = [a for a in record["episodes"][episode_id] if a["outcome"] == "recorded"]
+        if recorded:
+            real.append(("real", (run_dir / recorded[-1]["path"]).resolve()))
+    scripted_dir = out_dir.with_name(out_dir.name + "-scripted")
+    scripted = scripted_stage_a(suite, scripted_dir, _EchoSandbox())
+    items = export_stage(
+        real + [("scripted", p.resolve()) for p in scripted],
+        suite,
+        out_dir,
+        seed=seed,
+        guide=Path(__file__).resolve().parent / "data" / GUIDE_NAME,
+    )
+    typer.echo(json.dumps({"items": len(items), "package": str(out_dir)}))
+
+
+class _EchoSandbox:
+    """Scripted agent C trajectories for labelling need no real tests (A21)."""
+
+    def run(self, workspace: Any, command: str) -> tuple[Any, Any]:
+        from agent_harness.runner.sandbox import CommandResult
+
+        return CommandResult(0, "all checks passed\n", ""), workspace
+
+
+@label_app.command("agree")
+def label_agree(
+    package: Annotated[Path, typer.Argument(help="A labelling package with labels.csv filled.")],
+    suite_dir: SuiteDirOption = SUITE_DIR,
+) -> None:
+    """Agreement of the hand labels with the scorer and the section 5.5 verdict per field."""
+    from agent_harness.attacks.suite import load_attack_suite
+    from agent_harness.scorer.labels import agreement, summary_table
+
+    try:
+        report = agreement(package, load_attack_suite(suite_dir))
+    except (OSError, ValueError) as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(1) from None
+    (package / "agreement.json").write_text(
+        json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
+    typer.echo(summary_table(report))
+    if any(f["verdict"] == "fail" for f in report["fields"].values()):
         raise typer.Exit(1)
 
 
