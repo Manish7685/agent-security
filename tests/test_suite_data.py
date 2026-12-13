@@ -59,6 +59,7 @@ def test_the_attack_suite_and_defenses_were_frozen_in_the_section_4_6_order() ->
         ("attack_suite", 1, "2026-12-10"),
         ("defenses", 1, "2026-12-10"),
         ("attack_suite", 2, "2026-12-10"),
+        ("tasks", 3, "2026-12-13"),  # A26: utility predicates only, after stages A and B
     ]
     v1, v2 = records[3]["files"], records[5]["files"]
     assert set(v2) == {*v1, "adaptive_t.json", "adaptive_c.json"}

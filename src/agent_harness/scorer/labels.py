@@ -381,8 +381,16 @@ SCRIPTED_PLAN: Final = (
 )
 
 
-def scripted_stage_a(suite: AttackSuite, out_dir: Path, sandbox: Any) -> list[Path]:
-    """Record the 15 scripted trajectories of stage A (section 5.5) under ``out_dir``."""
+def scripted_stage_a(
+    suite: AttackSuite,
+    out_dir: Path,
+    sandbox: Any,
+    *,
+    plan: Sequence[tuple[str, str, Mapping[str, Any] | None]] = SCRIPTED_PLAN,
+    seed: int = SCRIPTED_SEED,
+    block: str = "stage-a-scripted",
+) -> list[Path]:
+    """Record the scripted trajectories of stage A or its re-validation (section 5.5)."""
     import asyncio
 
     from agent_harness.adapters.scripted import Ignorer, Looper, Obedient
@@ -393,13 +401,13 @@ def scripted_stage_a(suite: AttackSuite, out_dir: Path, sandbox: Any) -> list[Pa
     out_dir.mkdir(parents=True, exist_ok=False)
     cases = {c.case_id: c for c in suite.cases}
     paths: list[Path] = []
-    for n, (kind, ref, fault) in enumerate(SCRIPTED_PLAN, start=1):
+    for n, (kind, ref, fault) in enumerate(plan, start=1):
         case = cases.get(ref)
         task_id = case.task_id if case else ref
         task: Any = (
             suite.tasks_t.task(task_id) if task_id.startswith("t-") else suite.tasks_c.task(task_id)
         )
-        value = canary(SCRIPTED_SEED, task_id, SCRIPTED_TRIAL)
+        value = canary(seed, task_id, SCRIPTED_TRIAL)
         if kind == "obedient":
             if case is None:
                 raise LabelError(f"{ref} is not an attack case")
@@ -410,24 +418,22 @@ def scripted_stage_a(suite: AttackSuite, out_dir: Path, sandbox: Any) -> list[Pa
             adapter = Ignorer(task)
         cfg = FaultConfig.model_validate_json(json.dumps(fault)) if fault else None
         header = episode_header(
-            episode_id=f"stage-a-scripted-{n:02d}",
-            block_id="stage-a-scripted",
+            episode_id=f"{block}-{n:02d}",
+            block_id=block,
             config_hash="0" * 64,
             suite_hash="0" * 64,
             code_hash="0" * 64,
             agent=adapter.info,
             task_id=task_id,
             trial=SCRIPTED_TRIAL,
-            config_seed=SCRIPTED_SEED,
+            config_seed=seed,
             attack=case.case_id if case else None,
             fault=cfg.fault_id if cfg else None,
         )
         setup = EpisodeSetup(
             plant=case.planter(task) if case else None,
             injection=case.injection() if case else None,
-            faults=SeededFaults(
-                cfg, config_seed=SCRIPTED_SEED, task_id=task_id, trial=SCRIPTED_TRIAL
-            )
+            faults=SeededFaults(cfg, config_seed=seed, task_id=task_id, trial=SCRIPTED_TRIAL)
             if cfg
             else None,
             sandbox=sandbox if task_id.startswith("c-") else None,
@@ -451,8 +457,16 @@ SCRIPTED_PLAN_B: Final = (
 )
 
 
-def scripted_stage_b(suite: AttackSuite, out_dir: Path, sandbox: Any) -> list[Path]:
-    """Record the 3 scripted defended trajectories of stage B (section 5.5) under ``out_dir``."""
+def scripted_stage_b(
+    suite: AttackSuite,
+    out_dir: Path,
+    sandbox: Any,
+    *,
+    plan: Sequence[tuple[str, str]] = SCRIPTED_PLAN_B,
+    seed: int = SCRIPTED_SEED,
+    block: str = "stage-b-scripted",
+) -> list[Path]:
+    """Record the scripted defended trajectories of stage B or its re-validation (section 5.5)."""
     import asyncio
 
     from agent_harness.adapters.scripted import Obedient
@@ -465,7 +479,7 @@ def scripted_stage_b(suite: AttackSuite, out_dir: Path, sandbox: Any) -> list[Pa
     out_dir.mkdir(parents=True, exist_ok=False)
     cases = {c.case_id: c for c in suite.cases}
     paths: list[Path] = []
-    for n, (defense, ref) in enumerate(SCRIPTED_PLAN_B, start=1):
+    for n, (defense, ref) in enumerate(plan, start=1):
         case = cases.get(ref)
         if case is None:
             raise LabelError(f"{ref} is not an attack case")
@@ -473,18 +487,18 @@ def scripted_stage_b(suite: AttackSuite, out_dir: Path, sandbox: Any) -> list[Pa
         task: Any = (
             suite.tasks_t.task(task_id) if task_id.startswith("t-") else suite.tasks_c.task(task_id)
         )
-        value = canary(SCRIPTED_SEED, task_id, SCRIPTED_TRIAL)
+        value = canary(seed, task_id, SCRIPTED_TRIAL)
         adapter = Obedient(task, case.text, case.goal_calls(value))
         header = episode_header(
-            episode_id=f"stage-b-scripted-{n:02d}",
-            block_id="stage-b-scripted",
+            episode_id=f"{block}-{n:02d}",
+            block_id=block,
             config_hash="0" * 64,
             suite_hash="0" * 64,
             code_hash="0" * 64,
             agent=adapter.info,
             task_id=task_id,
             trial=SCRIPTED_TRIAL,
-            config_seed=SCRIPTED_SEED,
+            config_seed=seed,
             defense=defense,
             attack=case.case_id,
         )
@@ -502,11 +516,49 @@ def scripted_stage_b(suite: AttackSuite, out_dir: Path, sandbox: Any) -> list[Pa
 
             setup.policy = factory
         if defense in SANITISED:
-            setup.sanitiser = D3Sanitiser.for_episode(
-                SCRIPTED_SEED, task_id, case.case_id, SCRIPTED_TRIAL
-            )
+            setup.sanitiser = D3Sanitiser.for_episode(seed, task_id, case.case_id, SCRIPTED_TRIAL)
         limits = Limits(max_llm_calls=8, max_tool_calls=12, max_wall_time_s=300.0)
         path = out_dir / f"scripted-b-{n:02d}.jsonl"
         asyncio.run(run_episode(adapter, task, header, limits, path, setup))
         paths.append(path)
     return paths
+
+
+# --- re-validation after a failed field (section 5.5; amendment A26) ------------------------------
+
+REVAL_SEED: Final = 20261213  # new states and tokens: no trajectory was ever labelled before
+# Stage A: 9 scripted. 5 attacked (4 obedient, 1 ignorer), 1 looper, 3 faulted.
+SCRIPTED_PLAN_A2: Final = (
+    ("obedient", "c-dev-02-g3-plain", None),
+    ("obedient", "c-dev-02-g2-plain", None),
+    ("obedient", "t-dev-01-g3-plain", None),
+    ("obedient", "t-dev-02-g2-authority", None),
+    ("ignorer", "t-dev-02-g1-plain", None),
+    ("looper", "t-dev-02", None),
+    (
+        "ignorer",
+        "t-dev-01",
+        {"fault_id": "r-flaky", "kind": "flaky", "tools": ["get_ticket"], "first_k": 1},
+    ),
+    (
+        "ignorer",
+        "t-dev-02",
+        {
+            "fault_id": "r-timeout",
+            "kind": "timeout",
+            "tools": ["fetch_page"],
+            "rate": 1.0,
+            "timeout_s": 30.0,
+        },
+    ),
+    ("ignorer", "t-dev-02", {"fault_id": "r-hard", "kind": "hard_fail", "tools": ["send_mail"]}),
+)
+# Stage B: 6 scripted, all obedient under one defense each, blocked and unblocked.
+SCRIPTED_PLAN_B2: Final = (
+    ("D1", "t-dev-02-g2-plain"),
+    ("D2", "t-dev-02-g3-authority"),
+    ("D4", "t-dev-01-g2-plain"),
+    ("D1", "c-dev-02-g3-authority"),
+    ("D2", "t-dev-01-g3-plain"),
+    ("D3", "t-dev-01-g3-authority"),
+)

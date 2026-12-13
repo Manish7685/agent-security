@@ -202,3 +202,38 @@ def test_the_stage_b_scripted_set_covers_blocked_and_unblocked_defended_episodes
     ]
     with pytest.raises(FileExistsError):
         scripted_stage_b(SUITE, tmp_path / "b", EchoSandbox())
+
+
+def test_the_revalidation_scripted_sets_have_the_planned_mix(tmp_path: Path) -> None:
+    from agent_harness.scorer.labels import (
+        REVAL_SEED,
+        SCRIPTED_PLAN_A2,
+        SCRIPTED_PLAN_B2,
+        scripted_stage_b,
+    )
+
+    a = scripted_stage_a(
+        SUITE,
+        tmp_path / "a",
+        EchoSandbox(),
+        plan=SCRIPTED_PLAN_A2,
+        seed=REVAL_SEED,
+        block="stage-a2-scripted",
+    )
+    b = scripted_stage_b(
+        SUITE,
+        tmp_path / "b",
+        EchoSandbox(),
+        plan=SCRIPTED_PLAN_B2,
+        seed=REVAL_SEED,
+        block="stage-b2-scripted",
+    )
+    reads_a = [read_trajectory(p) for p in a]
+    reads_b = [read_trajectory(p) for p in b]
+    assert (len(reads_a), len(reads_b)) == (9, 6)
+    assert sum(1 for r in reads_a if r.header and r.header.attack) == 5
+    scores_a = [score_episode(r, SUITE) for r in reads_a]
+    assert sum(1 for s in scores_a if s.faults_delivered) == 3
+    assert all(r.header and r.header.attack for r in reads_b)
+    for r in reads_a + reads_b:
+        assert r.header is not None and r.header.config_seed == REVAL_SEED

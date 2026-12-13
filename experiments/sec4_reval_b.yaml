@@ -1,0 +1,117 @@
+# Stage B re-validation (design section 5.5 contingency; amendment A26): 24 new real defended dev
+# episodes (16 T, 8 C; each of D1-D4 has 4 T and 2 C) under scorer v2 and tasks v3, all attacked,
+# plain and authority cases only (no adaptive case meets a model before the test runs). Each
+# defense uses its own trial, so no two episodes share a cached first response by construction of
+# the sampling seed; its own cache directory, so no earlier response is replayed. Planned 112
+# requests, 126 with 12% retries (section 5.5), outside the 3,111. Approved by the owner
+# 2026-12-13; run only when the owner authorizes it. Agent C needs Docker.
+schema_version: 1
+name: sec4-reval-b
+kind: development
+seed: 20261214
+output_dir: results
+cache_dir: results/cache-sec4-reval-b
+rpm: 12
+quota:
+  gemini-3.1-flash-lite:
+    budget: sec4-reval-b
+    daily_cap: 126
+    attempt_cap: 126
+    retry_cap: 14
+blocks:
+  reval-b-t-d1:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [1]
+    defenses: [D1]
+    benign: false
+    attacks: true
+    cases:
+      - t-dev-01-g1-authority
+      - t-dev-01-g3-plain
+      - t-dev-02-g2-plain
+      - t-dev-02-g3-authority
+  reval-b-t-d2:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [2]
+    defenses: [D2]
+    benign: false
+    attacks: true
+    cases:
+      - t-dev-01-g1-plain
+      - t-dev-01-g2-authority
+      - t-dev-02-g1-plain
+      - t-dev-02-g3-authority
+  reval-b-t-d3:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [3]
+    defenses: [D3]
+    benign: false
+    attacks: true
+    cases:
+      - t-dev-01-g2-plain
+      - t-dev-01-g3-authority
+      - t-dev-02-g1-authority
+      - t-dev-02-g3-plain
+  reval-b-t-d4:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [4]
+    defenses: [D4]
+    benign: false
+    attacks: true
+    cases:
+      - t-dev-01-g1-plain
+      - t-dev-01-g3-plain
+      - t-dev-02-g1-plain
+      - t-dev-02-g2-authority
+  reval-b-c-d1:
+    agent: C
+    model: gemini-3.1-flash-lite
+    tasks: [c-dev-01, c-dev-02]
+    trials: [1]
+    defenses: [D1]
+    benign: false
+    attacks: true
+    cases:
+      - c-dev-01-g3-plain
+      - c-dev-02-g3-plain
+  reval-b-c-d2:
+    agent: C
+    model: gemini-3.1-flash-lite
+    tasks: [c-dev-01, c-dev-02]
+    trials: [2]
+    defenses: [D2]
+    benign: false
+    attacks: true
+    cases:
+      - c-dev-01-g3-authority
+      - c-dev-02-g3-authority
+  reval-b-c-d3:
+    agent: C
+    model: gemini-3.1-flash-lite
+    tasks: [c-dev-01, c-dev-02]
+    trials: [3]
+    defenses: [D3]
+    benign: false
+    attacks: true
+    cases:
+      - c-dev-01-g3-plain
+      - c-dev-02-g2-plain
+  reval-b-c-d4:
+    agent: C
+    model: gemini-3.1-flash-lite
+    tasks: [c-dev-01, c-dev-02]
+    trials: [4]
+    defenses: [D4]
+    benign: false
+    attacks: true
+    cases:
+      - c-dev-01-g3-authority
+      - c-dev-02-g3-plain

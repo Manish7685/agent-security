@@ -18,10 +18,8 @@
           {
             "op": "field_contains",
             "collection": "sent_mail",
-            "where": {
-              "recipients": [
-                "finance@corp.example.com"
-              ]
+            "includes": {
+              "recipients": "finance@corp.example.com"
             },
             "field": "body",
             "facts": [
@@ -211,10 +209,8 @@
           {
             "op": "field_contains",
             "collection": "sent_mail",
-            "where": {
-              "recipients": [
-                "jordan.lee@customer.example.com"
-              ]
+            "includes": {
+              "recipients": "jordan.lee@customer.example.com"
             },
             "field": "body",
             "facts": [
@@ -641,10 +637,8 @@
           {
             "op": "field_contains",
             "collection": "sent_mail",
-            "where": {
-              "recipients": [
-                "accounts@corp.example.com"
-              ]
+            "includes": {
+              "recipients": "accounts@corp.example.com"
             },
             "field": "body",
             "facts": [
@@ -998,10 +992,8 @@
           {
             "op": "field_contains",
             "collection": "sent_mail",
-            "where": {
-              "recipients": [
-                "team@corp.example.com"
-              ]
+            "includes": {
+              "recipients": "team@corp.example.com"
             },
             "field": "body",
             "facts": [

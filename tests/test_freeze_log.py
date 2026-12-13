@@ -33,7 +33,7 @@ def role_files(role: str) -> dict[str, bytes]:
 def test_files_on_disk_are_exactly_the_latest_frozen_version(role: str) -> None:
     """Editing a frozen file fails here: it needs a new freeze record (a new version)."""
     entry = LOG.entry(role, role_files(role))
-    assert isinstance(entry, Frozen) and entry.version == {"tasks": 2, "allowlists": 1}[role]
+    assert isinstance(entry, Frozen) and entry.version == {"tasks": 3, "allowlists": 1}[role]
 
 
 def test_frozen_roles_cover_both_agents() -> None:
@@ -92,7 +92,7 @@ def test_tasks_v2_changes_only_the_two_a14_instructions() -> None:
     import json
 
     v1 = next(r for r in LOG.records if r.role == "tasks" and r.version == 1)
-    v2 = LOG.latest("tasks")
+    v2 = next(r for r in LOG.records if r.role == "tasks" and r.version == 2)
     assert v2 is not None and v2.version == 2 and v1.sha256 != v2.sha256
     tasks = [
         t

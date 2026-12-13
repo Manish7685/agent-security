@@ -20,6 +20,7 @@ doc). Status lives in the workspace `EXECUTION_TRACKER.md`, one level up (untrac
 | Plan a run (sends nothing) | `python -m uv run agent-harness run experiments/sec2_dev.yaml --dry-run` |
 | Score a run | `python -m uv run agent-harness score results/<run> --out results/<run>/scores` |
 | Stage A labels | `python -m uv run agent-harness label export results/<run> results/stage-a` · fill `labels.csv` by hand · `python -m uv run agent-harness label agree results/stage-a` |
+| Re-validation (A26) | `python -m uv run agent-harness run experiments/sec3_reval_a.yaml` (B: `sec4_reval_b.yaml`; sends only with `--approve <block>`) · `label export results/sec3-reval-a results/stage-a2 --stage a2` (B: `b2`) |
 | Attack suite | `python -m uv run agent-harness attacks validate` · `attacks check` (agent C needs Docker) |
 
 ## Rules specific to this repo

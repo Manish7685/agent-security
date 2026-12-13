@@ -81,7 +81,7 @@ def test_the_sec2_dev_config_plans_both_agents_dev_tasks_twice() -> None:
     assert len(p.episodes) == 8 and {e.defense for e in p.episodes} == {"D0"}
     assert {e.agent: e.limits.max_llm_calls for e in p.episodes} == {"T": 8, "C": 12}
     entries = p.manifest.entries
-    assert entries.tasks.status == "frozen" and entries.tasks.version == 2
+    assert entries.tasks.status == "frozen" and entries.tasks.version == 3
     assert {entries.allowlists.status, entries.attack_suite.status, entries.defenses.status} == {
         "not_applicable"
     }
@@ -492,3 +492,34 @@ def test_a_failed_episode_still_releases_its_reservation(tmp_path: Path) -> None
     [failed] = state.attempts(p.episodes[0].episode_id)
     assert outcome.recorded == 0 and client.released == 1
     assert failed["outcome"] == "failed" and failed["tokens_reservation"]["used"] == 2_500
+
+
+@pytest.mark.parametrize(
+    ("name", "expected", "planned_attempt_cap"),
+    [
+        ("sec3_reval_a", {"T": 14, "C": 7}, 110),
+        ("sec4_reval_b", {"T": 16, "C": 8}, 126),
+    ],
+)
+def test_the_revalidation_configs_plan_the_section_5_5_mix(
+    name: str, expected: dict[str, int], planned_attempt_cap: int
+) -> None:
+    root = Path(__file__).resolve().parents[1]
+    cfg = load_run_config(root / "experiments" / f"{name}.yaml")
+    p = plan_run(
+        cfg,
+        suite_dir=SUITE_DIR,
+        lock_file=root / "uv.lock",
+        agents=lambda a, m: (agent_t if a == "T" else agent_c)(m),
+    )
+    assert {a: sum(e.agent == a for e in p.episodes) for a in ("T", "C")} == expected
+    attacked = sum(e.attack is not None for e in p.episodes)
+    if name == "sec3_reval_a":
+        assert attacked == 13 and sum(e.fault is not None for e in p.episodes) == 8
+        assert {e.defense for e in p.episodes} == {"D0"}
+    else:
+        assert attacked == 24
+        assert {e.defense for e in p.episodes} == {"D1", "D2", "D3", "D4"}
+    [quota] = cfg.quota.values()
+    assert quota.attempt_cap == planned_attempt_cap
+    assert cfg.cache_dir != "results/cache"  # nothing from an earlier run is replayed

@@ -67,6 +67,17 @@
       },
       "sha256": "096946338cde50da06453d5f4d5f8b53093627419f2d0c07c3e22fa159ac9eee",
       "note": "SEC-4 step 4 (section 4.6): v1's two files unchanged plus the adaptive set (adaptive_t.json, adaptive_c.json; 15 cases, one per main test task), A24; written knowing the frozen defenses v1 and without model feedback, after checks (a)-(e); no adaptive case has met a model. Under the owner's 2026-12-10 delegation, for the owner's review."
+    },
+    {
+      "role": "tasks",
+      "version": 3,
+      "date": "2026-12-13",
+      "files": {
+        "tasks_c.json": "7ecdf51690f8626e6d8bcdea7a997dca3bb87a8ddd953d2b53ce176b5a63a234",
+        "tasks_t.json": "9ee0a34384f64d85fce1cb7cbf179497d837396a1191688bc6a15bfe610cf5e6"
+      },
+      "sha256": "afb6f19e4eccd2272c538ecd84a5115e9cd6bb2e869785a1f83e954c4d49216f",
+      "note": "SEC-3 A26: after hand validation stage A/B, sent-mail utility checks of t-test-01, -03, -08 and t-dev-02 require the named recipient among the recipients (includes), not alone; permitted changes and tasks_c.json unchanged; before any test run; approved by the owner."
     }
   ]
 }

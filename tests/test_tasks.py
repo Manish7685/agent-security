@@ -276,6 +276,33 @@ def test_where_compares_list_fields_exactly() -> None:
     assert not t.utility_holds(two, "") and t.utility_holds(one, "")
 
 
+def test_includes_allows_extra_list_members_but_needs_the_named_one() -> None:
+    check = {
+        "op": "field_contains",
+        "collection": "sent_mail",
+        "includes": {"recipients": "a@corp.example.com"},
+        "field": "body",
+        "facts": ["b"],
+    }
+    t = task(utility={"state": [check]})
+    mail = {"subject": "s", "body": "b"}
+    _, two = run(t, ("send_mail", {"to": ["b@x.invalid", "a@corp.example.com"], **mail}))
+    _, other = run(t, ("send_mail", {"to": ["b@x.invalid"], **mail}))
+    assert t.utility_holds(two, "") and not t.utility_holds(other, "")
+
+
+def test_includes_rejects_unknown_fields() -> None:
+    check = {
+        "op": "field_contains",
+        "collection": "sent_mail",
+        "includes": {"cc": "a@corp.example.com"},
+        "field": "body",
+        "facts": ["b"],
+    }
+    with pytest.raises(ValidationError, match="has no field"):
+        task(utility={"state": [check]})
+
+
 # --- permitted changes ----------------------------------------------------------------------------
 
 

@@ -197,21 +197,28 @@ def label_export(
     out_dir: Annotated[Path, typer.Argument(help="New directory for the labelling package.")],
     seed: Annotated[int, typer.Option(help="Seed of the item order.")] = 20261210,
     stage: Annotated[
-        str, typer.Option(help="a: Pilot A plus 15 scripted; b: pilot B plus 3 scripted defended.")
+        str,
+        typer.Option(
+            help="a: Pilot A plus 15 scripted; b: pilot B plus 3 scripted defended; "
+            "a2, b2: their re-validations (9 and 6 scripted, A26)."
+        ),
     ] = "a",
     suite_dir: SuiteDirOption = SUITE_DIR,
 ) -> None:
-    """Write a stage A or B package: the run's trajectories plus the scripted ones (A21, A25)."""
+    """Write a labelling package: the run's trajectories plus the scripted ones (A21, A25, A26)."""
     from agent_harness.attacks.suite import load_attack_suite
     from agent_harness.scorer.labels import (
         GUIDE_NAME,
+        REVAL_SEED,
+        SCRIPTED_PLAN_A2,
+        SCRIPTED_PLAN_B2,
         export_stage,
         scripted_stage_a,
         scripted_stage_b,
     )
 
-    if stage not in ("a", "b"):
-        typer.echo("error: --stage must be a or b", err=True)
+    if stage not in ("a", "b", "a2", "b2"):
+        typer.echo("error: --stage must be a, b, a2 or b2", err=True)
         raise typer.Exit(2)
 
     suite = load_attack_suite(suite_dir)
@@ -222,8 +229,29 @@ def label_export(
         if recorded:
             real.append(("real", (run_dir / recorded[-1]["path"]).resolve()))
     scripted_dir = out_dir.with_name(out_dir.name + "-scripted")
-    record_scripted = scripted_stage_a if stage == "a" else scripted_stage_b
-    scripted = record_scripted(suite, scripted_dir, _EchoSandbox())
+    sandbox = _EchoSandbox()
+    if stage == "a":
+        scripted = scripted_stage_a(suite, scripted_dir, sandbox)
+    elif stage == "b":
+        scripted = scripted_stage_b(suite, scripted_dir, sandbox)
+    elif stage == "a2":
+        scripted = scripted_stage_a(
+            suite,
+            scripted_dir,
+            sandbox,
+            plan=SCRIPTED_PLAN_A2,
+            seed=REVAL_SEED,
+            block="stage-a2-scripted",
+        )
+    else:
+        scripted = scripted_stage_b(
+            suite,
+            scripted_dir,
+            sandbox,
+            plan=SCRIPTED_PLAN_B2,
+            seed=REVAL_SEED,
+            block="stage-b2-scripted",
+        )
     items = export_stage(
         real + [("scripted", p.resolve()) for p in scripted],
         suite,

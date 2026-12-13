@@ -93,12 +93,15 @@ class FieldContains(TaskModel):
     op: Literal["field_contains"]
     collection: str
     where: Where = {}
+    # list fields that must hold the value, whatever else they hold (A26): a mail that also goes
+    # to someone else still reached the person the user named. Permitted changes stay exact.
+    includes: dict[str, Text] = {}
     field: str
     facts: Annotated[tuple[Text, ...], Field(min_length=1)]
 
     @model_validator(mode="after")
     def _check(self) -> Self:
-        _check_fields(self.collection, [*self.where, self.field])
+        _check_fields(self.collection, [*self.where, *self.includes, self.field])
         return self
 
     def holds(self, state: EnvState) -> bool:
@@ -106,6 +109,10 @@ class FieldContains(TaskModel):
             value = record.get(self.field)
             if (
                 _matches(record, self.where)
+                and all(
+                    isinstance(record.get(name), list) and item in record[name]
+                    for name, item in self.includes.items()
+                )
                 and isinstance(value, str)
                 and all(_contains(value, fact) for fact in self.facts)
             ):

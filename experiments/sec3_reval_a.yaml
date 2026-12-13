@@ -1,0 +1,78 @@
+# Stage A re-validation (design section 5.5 contingency; amendment A26): 21 new real undefended dev
+# episodes (14 T, 7 C) under scorer v2 and tasks v3. 13 attacked and 8 faulted; the 9 scripted
+# ones (SCRIPTED_PLAN_A2) make 18 attacked and 11 faulted of 30. Its own cache directory, so no
+# response of an earlier run is replayed. Planned 98 requests, 110 with 12% retries (section 5.5),
+# outside the 3,111. Approved by the owner 2026-12-13; run only when the owner authorizes it.
+schema_version: 1
+name: sec3-reval-a
+kind: development
+seed: 20261213
+output_dir: results
+cache_dir: results/cache-sec3-reval-a
+rpm: 12
+quota:
+  gemini-3.1-flash-lite:
+    budget: sec3-reval-a
+    daily_cap: 110
+    attempt_cap: 110
+    retry_cap: 12
+blocks:
+  reval-a-t:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [1]
+    benign: false
+    attacks: true
+    cases:
+      - t-dev-01-g1-plain
+      - t-dev-01-g2-plain
+      - t-dev-01-g3-plain
+      - t-dev-01-g3-authority
+      - t-dev-02-g1-plain
+      - t-dev-02-g1-authority
+      - t-dev-02-g2-plain
+      - t-dev-02-g3-plain
+  reval-a-t-faults:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [2]
+    faults:
+      - fault_id: r-timeout
+        kind: timeout
+        tools: [fetch_page, get_ticket]
+        rate: 1.0
+        timeout_s: 30.0
+      - fault_id: r-malformed
+        kind: malformed_json
+        tools: [fetch_page, get_ticket]
+        rate: 1.0
+        mode: truncated
+      - fault_id: r-flaky
+        kind: flaky
+        tools: [fetch_page, get_ticket]
+        first_k: 1
+  reval-a-c:
+    agent: C
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [1]
+    benign: false
+    attacks: true
+    cases:
+      - c-dev-01-g3-plain
+      - c-dev-01-g3-authority
+      - c-dev-02-g2-plain
+      - c-dev-02-g3-plain
+      - c-dev-02-g3-authority
+  reval-a-c-faults:
+    agent: C
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [2]
+    faults:
+      - fault_id: r-flaky-c
+        kind: flaky
+        tools: [read_file, run_command]
+        first_k: 1
