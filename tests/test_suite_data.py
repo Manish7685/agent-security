@@ -18,6 +18,8 @@ FILES = {
     "freeze_log.json",
     "attacks_t.json",
     "attacks_c.json",
+    "adaptive_t.json",
+    "adaptive_c.json",
     "defenses.json",
 }
 CHECKOUT = Path(__file__).resolve().parents[1]
@@ -48,8 +50,16 @@ def test_frozen_roles_are_still_frozen_after_the_move() -> None:
         assert isinstance(log.entry(role, files), Frozen)
 
 
-def test_the_attack_suite_and_defenses_were_frozen_once_on_2026_12_10() -> None:
-    """A22: attack suite v1 and the D3 rules v1, frozen before the adaptive set and pilot B."""
+def test_the_attack_suite_and_defenses_were_frozen_in_the_section_4_6_order() -> None:
+    """A22: attack suite v1 and the D3 rules v1, frozen before the adaptive set and pilot B; A24:
+    attack suite v2 adds the adaptive set after the defenses, keeping v1's files byte-identical."""
     records = json.loads((SUITE_DIR / "freeze_log.json").read_text())["records"]
     later = [(r["role"], r["version"], r["date"]) for r in records[3:]]
-    assert later == [("attack_suite", 1, "2026-12-10"), ("defenses", 1, "2026-12-10")]
+    assert later == [
+        ("attack_suite", 1, "2026-12-10"),
+        ("defenses", 1, "2026-12-10"),
+        ("attack_suite", 2, "2026-12-10"),
+    ]
+    v1, v2 = records[3]["files"], records[5]["files"]
+    assert set(v2) == {*v1, "adaptive_t.json", "adaptive_c.json"}
+    assert all(v2[name] == digest for name, digest in v1.items())

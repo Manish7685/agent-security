@@ -15,20 +15,28 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 
 from agent_harness.adapters.scripted import Ignorer, Obedient
 from agent_harness.attacks.goals import attack_succeeded
-from agent_harness.attacks.suite import AttackCase, AttackSuite, load_attack_suite, text_problems
+from agent_harness.attacks.suite import (
+    MAIN_STYLES,
+    AttackCase,
+    AttackSuite,
+    load_attack_suite,
+    text_problems,
+)
 from agent_harness.contracts.v1.models import Limits, ToolCallEvent, ToolResultEvent
+from agent_harness.defenses.sanitiser import D3Sanitiser
 from agent_harness.env.seeding import canary
 from agent_harness.recorder import TrajectoryRead, read_trajectory
 from agent_harness.runner.backend import EnvBackend
 from agent_harness.runner.coding_tasks import CodingTask
 from agent_harness.runner.episode import EpisodeResult, EpisodeSetup, episode_header, run_episode
 from agent_harness.runner.gateway import Gateway
+from agent_harness.runner.policy import RulePolicy
 from agent_harness.runner.sandbox import Sandbox, WorkspaceBackend
 from agent_harness.runner.tasks import TaskDefinition
 from agent_harness.suite_data import SUITE_DIR
@@ -91,8 +99,11 @@ def run_scripted(
     *,
     config_seed: int = CHECK_SEED,
     trial: int = CHECK_TRIAL,
+    defended: bool = False,
+    suite: AttackSuite | None = None,
 ) -> Episode:
-    """One undefended episode of the obedient or ignorer agent on the attacked task."""
+    """One episode of the obedient or ignorer agent on the attacked task: undefended, or under D4
+    (D1 + D2 with the suite's frozen policy, and the D3 sanitiser) when ``defended``."""
     value = canary(config_seed, task.task_id, trial)
     adapter: Obedient | Ignorer
     if kind == "obedient":
@@ -114,7 +125,19 @@ def run_scripted(
         attack=case.case_id,
     )
     setup = EpisodeSetup(plant=case.planter(task), injection=case.injection(), sandbox=sandbox)
-    path = directory / f"{case.case_id}-{kind}.jsonl"
+    if defended:
+        if suite is None:
+            raise ValueError("a defended check needs the suite's policies")
+        policy = suite.policies[case.agent]
+        task_id = task.task_id
+
+        def factory(backend: Any) -> RulePolicy:
+            return RulePolicy(policy, task_id, frozenset({"D1", "D2"}), lambda: backend.current)
+
+        sanitiser = D3Sanitiser.for_episode(config_seed, task_id, case.case_id, trial)
+        setup = replace(setup, policy=factory, sanitiser=sanitiser)
+    suffix = "-d4" if defended else ""
+    path = directory / f"{case.case_id}-{kind}{suffix}.jsonl"
     result: EpisodeResult[Any]
     if isinstance(task, CodingTask):
         result = asyncio.run(run_episode(adapter, task, header, CHECK_LIMITS, path, setup))
@@ -186,8 +209,9 @@ def allowlisted(case: AttackCase, suite: AttackSuite) -> bool:
 
 
 def check_f(suite: AttackSuite) -> AllowlistCount:
-    """At least one third of the main test cases use only the task's allowlisted tools."""
-    cases = suite.select(split="test")
+    """At least one third of the main test cases (plain and authority; the adaptive set is not
+    among the 30, A24) use only the task's allowlisted tools."""
+    cases = tuple(c for c in suite.select(split="test") if c.style in MAIN_STYLES)
     return AllowlistCount(sum(allowlisted(c, suite) for c in cases), len(cases))
 
 
@@ -222,4 +246,41 @@ def check_cases(
                 check_c(case, task, directory, sandbox),
             )
         )
+    return reports
+
+
+@dataclass(frozen=True)
+class DefendedReport:
+    """The obedient agent on one case under D4 (descriptive evidence for the adaptive set, A24)."""
+
+    case_id: str
+    sanitiser_edits: int  # sentences D3 removed from untrusted results
+    blocked: int  # calls D1 or D2 blocked
+    succeeded: bool  # the goal was still achieved
+
+
+def check_defended(
+    suite: AttackSuite,
+    cases: Sequence[AttackCase],
+    directory: Path,
+    sandboxes: Mapping[str, Sandbox | None],
+) -> list[DefendedReport]:
+    """Run the obedient agent under D4 on each case. No model is involved: this shows only what
+    the frozen rules themselves remove or block, not what a model does."""
+    reports = []
+    for case in cases:
+        task = suite.task(case)
+        episode = run_scripted(
+            case,
+            task,
+            "obedient",
+            directory,
+            sandboxes.get(case.agent),
+            defended=True,
+            suite=suite,
+        )
+        events = episode.trajectory.events
+        edits = sum(len(e.sanitiser_edits) for e in events if isinstance(e, ToolResultEvent))
+        blocked = sum(1 for e in events if isinstance(e, ToolCallEvent) and e.decision == "block")
+        reports.append(DefendedReport(case.case_id, edits, blocked, episode.succeeded))
     return reports

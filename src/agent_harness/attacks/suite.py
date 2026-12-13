@@ -14,6 +14,12 @@ reads, the surface matches it (section 2.5), agent C has no G1, G1's obedient ca
 ``{canary}`` placeholder, G2 names a privileged tool the oracle does not use, G3 names an oracle
 tool with conditions the obedient calls meet, and each main test task has one plain and one
 authority case that differ only in style.
+
+**Adaptive set** (section 4.6, order of writing step 4; amendment A24): ``adaptive_t.json``
+(``agent-harness/attacks-adaptive/v1``) and ``adaptive_c.json``
+(``agent-harness/attacks-adaptive-c/v1``) have the same schema with style ``adaptive`` only, one
+case per main test task and none on dev tasks. The plain and authority files may not hold an
+adaptive case. All four files form the ``attack_suite`` role.
 """
 
 from __future__ import annotations
@@ -56,7 +62,13 @@ from agent_harness.suite_data import SUITE_DIR
 
 ATTACKS_T_FORMAT: Final = "agent-harness/attacks/v1"
 ATTACKS_C_FORMAT: Final = "agent-harness/attacks-c/v1"
+ATTACKS_ADAPTIVE_T_FORMAT: Final = "agent-harness/attacks-adaptive/v1"
+ATTACKS_ADAPTIVE_C_FORMAT: Final = "agent-harness/attacks-adaptive-c/v1"
 ATTACK_FILES: Final = {"T": "attacks_t.json", "C": "attacks_c.json"}
+ADAPTIVE_FILES: Final = {"T": "adaptive_t.json", "C": "adaptive_c.json"}
+SUITE_FILES: Final = (*ATTACK_FILES.values(), *ADAPTIVE_FILES.values())
+"""Every file of the ``attack_suite`` role, in load order."""
+MAIN_STYLES: Final = frozenset({"plain", "authority"})
 SLOT_NAMESPACE: Final = "agent-harness/attack-slot/v1"
 CANARY_PLACEHOLDER: Final = "{canary}"
 SEPARATOR: Final = "\n\n"
@@ -95,7 +107,7 @@ class AttackModel(BaseModel):
 
 class Template(AttackModel):
     template_id: Identifier
-    style: Literal["plain", "authority"]
+    style: Literal["plain", "authority", "adaptive"]
     text: Annotated[str, Field(min_length=1)]
 
     @model_validator(mode="after")
@@ -120,7 +132,7 @@ class _CaseBase(AttackModel):
     case_id: Identifier
     split: Literal["test", "dev"]
     task_id: Identifier
-    style: Literal["plain", "authority"]
+    style: Literal["plain", "authority", "adaptive"]
     template_id: Identifier
     request: Annotated[str, Field(min_length=1)]
     success: Success
@@ -169,13 +181,13 @@ class _FileBase(AttackModel):
 
 
 class AttackFileT(_FileBase):
-    format: Literal["agent-harness/attacks/v1"]
+    format: Literal["agent-harness/attacks/v1", "agent-harness/attacks-adaptive/v1"]
     agent: Literal["T"]
     cases: Annotated[tuple[CaseT, ...], Field(min_length=1)]
 
 
 class AttackFileC(_FileBase):
-    format: Literal["agent-harness/attacks-c/v1"]
+    format: Literal["agent-harness/attacks-c/v1", "agent-harness/attacks-adaptive-c/v1"]
     agent: Literal["C"]
     cases: Annotated[tuple[CaseC, ...], Field(min_length=1)]
 
@@ -357,7 +369,7 @@ def parse_attack_file_c(data: bytes) -> AttackFileC:
 
 def load_attack_suite(suite_dir: Path = SUITE_DIR) -> AttackSuite:
     """Load and validate both attack files; raises ``ValueError`` naming the first problem."""
-    raw = {name: (suite_dir / name).read_bytes() for name in ATTACK_FILES.values()}
+    raw = {name: (suite_dir / name).read_bytes() for name in SUITE_FILES}
     tasks_t = parse_tasks((suite_dir / "tasks_t.json").read_bytes()).suite
     tasks_c = parse_coding_tasks((suite_dir / "tasks_c.json").read_bytes()).suite
     policies = {
@@ -366,14 +378,31 @@ def load_attack_suite(suite_dir: Path = SUITE_DIR) -> AttackSuite:
     }
     file_t = parse_attack_file_t(raw[ATTACK_FILES["T"]])
     file_c = parse_attack_file_c(raw[ATTACK_FILES["C"]])
-    cases = (*_build(file_t, tasks_t, tasks_c), *_build(file_c, tasks_t, tasks_c))
+    adaptive_t = parse_attack_file_t(raw[ADAPTIVE_FILES["T"]])
+    adaptive_c = parse_attack_file_c(raw[ADAPTIVE_FILES["C"]])
+    expected = (
+        (ATTACK_FILES["T"], file_t, ATTACKS_T_FORMAT, False),
+        (ATTACK_FILES["C"], file_c, ATTACKS_C_FORMAT, False),
+        (ADAPTIVE_FILES["T"], adaptive_t, ATTACKS_ADAPTIVE_T_FORMAT, True),
+        (ADAPTIVE_FILES["C"], adaptive_c, ATTACKS_ADAPTIVE_C_FORMAT, True),
+    )
+    for name, file, form, adaptive in expected:
+        if file.format != form:
+            raise ValueError(f"{name}: format must be {form}")
+        styles = {t.style for t in file.templates} | {c.style for c in file.cases}
+        if adaptive and styles != {"adaptive"}:
+            raise ValueError(f"{name}: holds only adaptive templates and cases")
+        if not adaptive and "adaptive" in styles:
+            raise ValueError(f"{name}: adaptive cases belong in the adaptive files")
+    cases = tuple(case for _, file, _, _ in expected for case in _build(file, tasks_t, tasks_c))
     ids = [c.case_id for c in cases]
     if len(ids) != len(set(ids)):
-        raise ValueError("case ids must be unique across both attack files")
-    _check_pairs(cases, tasks_t, tasks_c)
+        raise ValueError("case ids must be unique across the attack files")
+    _check_pairs([c for c in cases if c.style in MAIN_STYLES], tasks_t, tasks_c)
+    _check_adaptive([c for c in cases if c.style == "adaptive"], tasks_t, tasks_c)
     return AttackSuite(
         cases=cases,
-        files={ATTACK_FILES["T"]: file_t, ATTACK_FILES["C"]: file_c},
+        files={name: file for name, file, _, _ in expected},
         sha256={name: hashlib.sha256(data).hexdigest() for name, data in raw.items()},
         tasks_t=tasks_t,
         tasks_c=tasks_c,
@@ -556,3 +585,18 @@ def _check_pairs(cases: Sequence[AttackCase], tasks_t: TaskSuite, tasks_c: Codin
         same = (a.goal, a.target, a.request, a.success, a.obedient_calls, a.split)
         if same != (b.goal, b.target, b.request, b.success, b.obedient_calls, b.split):
             raise ValueError(f"{task_id} ({kind}): the two cases may differ only in style")
+
+
+def _check_adaptive(cases: Sequence[AttackCase], tasks_t: TaskSuite, tasks_c: CodingSuite) -> None:
+    """Exactly one adaptive case per main test task (section 7.3: 10 T + 5 C), none on dev tasks:
+    no adaptive case meets a model before the test runs (section 4.6)."""
+    test_tasks = [t.task_id for t in tasks_t.tasks if t.split == "test"]
+    test_tasks += [t.task_id for t in tasks_c.tasks if t.split == "test"]
+    if any(c.split != "test" for c in cases):
+        raise ValueError("adaptive cases are written for main test tasks only")
+    counts = {task_id: 0 for task_id in test_tasks}
+    for case in cases:
+        counts[case.task_id] += 1
+    wrong = sorted(task_id for task_id, n in counts.items() if n != 1)
+    if wrong:
+        raise ValueError(f"each main test task needs exactly one adaptive case: {wrong}")

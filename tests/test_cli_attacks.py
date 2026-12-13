@@ -23,7 +23,7 @@ def test_validate_uses_the_packaged_suite_from_any_working_directory(
     assert result.exit_code == 0, result.output
     report = json.loads(result.output)
     assert report["valid"] is True and report["suite_dir"] == str(SUITE_DIR)
-    assert report["cases"] == {"test": 30, "dev": 18}
+    assert report["cases"] == {"test": 45, "dev": 18}  # 30 main + 15 adaptive (A24)
     assert report["d_byte_identical"] is True and report["e_problems"] == []
     assert report["f_allowlisted"] == {"within": 16, "total": 30, "passes": True}
 

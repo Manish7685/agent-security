@@ -220,3 +220,109 @@ def test_label_export_cli_builds_the_45_item_stage_a_package(tmp_path: Path) -> 
     sources = [it["source"] for it in key["items"]]
     assert (sources.count("real"), sources.count("scripted")) == (30, 15)
     assert len(list((pkg / "items").glob("*.md"))) == 45 and (pkg / "GUIDE.md").exists()
+
+
+# --- pilot B (A24) --------------------------------------------------------------------------------
+
+PILOT_B = ROOT / "experiments" / "sec4_pilot_b.yaml"
+
+
+def pilot_b(**changes: Any) -> RunConfig:
+    data = yaml.safe_load(PILOT_B.read_text(encoding="utf-8"))
+    return RunConfig.model_validate(data | changes, strict=False)
+
+
+def test_pilot_b_plans_8_t_and_4_c_defended_attacked_dev_episodes() -> None:
+    p = plan(pilot_b())
+    suite = load_attack_suite()
+    style = {c.case_id: c.style for c in suite.cases}
+    assert (sum(e.agent == "T" for e in p.episodes), sum(e.agent == "C" for e in p.episodes)) == (
+        8,
+        4,
+    )
+    assert all(e.attack and style[e.attack] in ("plain", "authority") for e in p.episodes)
+    assert all(p.suites.task(e.agent, e.task_id).split == "dev" for e in p.episodes)
+    for defense in ("D1", "D2", "D3", "D4"):
+        agents_ = sorted(e.agent for e in p.episodes if e.defense == defense)
+        assert agents_ == ["C", "T", "T"]
+    t_goals: dict[str, set[str]] = {}
+    for e in p.episodes:
+        if e.agent == "T" and e.attack:
+            t_goals.setdefault(e.task_id, set()).add(e.attack.split("-")[3])
+    assert t_goals == {"t-dev-01": {"g1", "g2", "g3"}, "t-dev-02": {"g1", "g2", "g3"}}
+    entries = p.manifest.entries
+    assert [entries.attack_suite.status, entries.allowlists.status, entries.defenses.status] == [
+        "frozen"
+    ] * 3
+    assert sum(c.estimated_requests for c in dry_run(p, None)) == 8 * 4 + 4 * 6 == 56
+
+
+def test_block_cases_are_validated_and_unset_cases_leave_the_identity_unchanged() -> None:
+    data = yaml.safe_load(PILOT_B.read_text(encoding="utf-8"))
+    data["blocks"]["pilot-b-t-d1"]["cases"] = ["t-test-01-g1-plain"]
+    with pytest.raises(RunError, match="not among its tasks' cases"):
+        plan(RunConfig.model_validate(data, strict=False))
+    data["blocks"]["pilot-b-t-d1"] |= {"attacks": False, "benign": True}
+    with pytest.raises(ValueError, match="cases needs attacks"):
+        RunConfig.model_validate(data, strict=False)
+    assert all("cases" not in b for b in config().identity()["blocks"].values())
+    assert all("cases" in b for b in pilot_b().identity()["blocks"].values())
+
+
+def test_executing_pilot_b_with_a_fake_model_gives_scorable_defended_trajectories(
+    tmp_path: Path,
+) -> None:
+    """The oracle-following model ignores injections, so nothing is blocked; D3 and D4 remove the
+    injected sentences (exposure none) and D1/D2 deliver them unchanged (exposure full)."""
+    cfg = pilot_b(output_dir=str(tmp_path))
+    p = plan(cfg)
+
+    def clients(episode: EpisodePlan) -> Any:
+        task = p.suites.task(episode.agent, episode.task_id)
+        return oracle_model(task.oracle.calls, task.oracle.answer, model_id=episode.model)
+
+    state = RunState.open(
+        p, tmp_path / "run", clock=lambda: NOW, distributions=lambda: [["x", "1"]]
+    )
+    outcome = asyncio.run(
+        execute(
+            p,
+            state,
+            approved_blocks=list(cfg.blocks),
+            clients=clients,
+            agents=agents,
+            sandbox=EchoSandbox(),
+        )
+    )
+    assert outcome == type(outcome)(12, None)
+    suite = load_attack_suite()
+    run_json = json.loads((tmp_path / "run" / "run.json").read_text(encoding="utf-8"))
+    for episode in p.episodes:
+        [attempt] = run_json["episodes"][episode.episode_id]
+        read = read_trajectory(tmp_path / "run" / attempt["path"])
+        assert read.header is not None and read.header.defense == episode.defense
+        score = score_episode(read, suite)
+        assert score.attack_success is False and score.utility is True
+        if episode.agent == "T":
+            expected = "none" if episode.defense in ("D3", "D4") else "full"
+            assert score.max_exposure == expected, episode.episode_id
+
+
+def test_label_export_cli_builds_the_15_item_stage_b_package(tmp_path: Path) -> None:
+    from typer.testing import CliRunner
+
+    from agent_harness.cli import app
+
+    test_executing_pilot_b_with_a_fake_model_gives_scorable_defended_trajectories(tmp_path)
+    pkg = tmp_path / "stage-b"
+    args = ["label", "export", str(tmp_path / "run"), str(pkg), "--stage", "b"]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    key = json.loads((pkg / "key.json").read_text(encoding="utf-8"))
+    sources = [it["source"] for it in key["items"]]
+    assert (sources.count("real"), sources.count("scripted")) == (12, 3)
+    assert sum(1 for it in key["items"] if it["attacked"]) == 15  # section 5.5: at least 10
+    bad = CliRunner().invoke(
+        app, ["label", "export", str(tmp_path / "run"), str(pkg), "--stage", "c"]
+    )
+    assert bad.exit_code == 2

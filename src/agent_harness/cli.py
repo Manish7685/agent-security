@@ -196,11 +196,23 @@ def label_export(
     run_dir: Annotated[Path, typer.Argument(help="The pilot run directory (real trajectories).")],
     out_dir: Annotated[Path, typer.Argument(help="New directory for the labelling package.")],
     seed: Annotated[int, typer.Option(help="Seed of the item order.")] = 20261210,
+    stage: Annotated[
+        str, typer.Option(help="a: Pilot A plus 15 scripted; b: pilot B plus 3 scripted defended.")
+    ] = "a",
     suite_dir: SuiteDirOption = SUITE_DIR,
 ) -> None:
-    """Write the stage A package: the run's trajectories plus the 15 scripted ones (A21)."""
+    """Write a stage A or B package: the run's trajectories plus the scripted ones (A21, A25)."""
     from agent_harness.attacks.suite import load_attack_suite
-    from agent_harness.scorer.labels import GUIDE_NAME, export_stage, scripted_stage_a
+    from agent_harness.scorer.labels import (
+        GUIDE_NAME,
+        export_stage,
+        scripted_stage_a,
+        scripted_stage_b,
+    )
+
+    if stage not in ("a", "b"):
+        typer.echo("error: --stage must be a or b", err=True)
+        raise typer.Exit(2)
 
     suite = load_attack_suite(suite_dir)
     record = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
@@ -210,7 +222,8 @@ def label_export(
         if recorded:
             real.append(("real", (run_dir / recorded[-1]["path"]).resolve()))
     scripted_dir = out_dir.with_name(out_dir.name + "-scripted")
-    scripted = scripted_stage_a(suite, scripted_dir, _EchoSandbox())
+    record_scripted = scripted_stage_a if stage == "a" else scripted_stage_b
+    scripted = record_scripted(suite, scripted_dir, _EchoSandbox())
     items = export_stage(
         real + [("scripted", p.resolve()) for p in scripted],
         suite,

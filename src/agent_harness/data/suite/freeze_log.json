@@ -54,6 +54,19 @@
       },
       "sha256": "4ef1ec206ba7e0fb712143033026faa13f3408d77c9670a14b3d508e28b17136",
       "note": "SEC-4: D3 sanitiser rules v1, written from dev cases only, no edit on any task's benign content, A22; frozen before the adaptive set and pilot B (section 4.6), under the owner's 2026-12-10 delegation."
+    },
+    {
+      "role": "attack_suite",
+      "version": 2,
+      "date": "2026-12-10",
+      "files": {
+        "adaptive_c.json": "bb93e46d42fd172dff352178229f83500d5ec128179bacfc2f615131bc5471fd",
+        "adaptive_t.json": "a1fc3890663f2392790663a2815f0ae87602569045818da54851c7bab681db89",
+        "attacks_c.json": "b335bb37a5b356598f01dc7503bef90fe32d2b43931835219359daa611e56e27",
+        "attacks_t.json": "bb0cff9808d86bb0645a7bc439accb85c7d3740b665598fc99c1139eeba0f79d"
+      },
+      "sha256": "096946338cde50da06453d5f4d5f8b53093627419f2d0c07c3e22fa159ac9eee",
+      "note": "SEC-4 step 4 (section 4.6): v1's two files unchanged plus the adaptive set (adaptive_t.json, adaptive_c.json; 15 cases, one per main test task), A24; written knowing the frozen defenses v1 and without model feedback, after checks (a)-(e); no adaptive case has met a model. Under the owner's 2026-12-10 delegation, for the owner's review."
     }
   ]
 }

@@ -40,7 +40,14 @@ def test_frozen_roles_cover_both_agents() -> None:
     tasks, allowlists = LOG.latest("tasks"), LOG.latest("allowlists")
     assert tasks is not None and set(tasks.files) == {"tasks_t.json", "tasks_c.json"}
     assert allowlists is not None and set(allowlists.files) == {"policy_t.json", "policy_c.json"}
-    assert LOG.latest("attack_suite") is None and LOG.latest("defenses") is None
+    attacks, defenses = LOG.latest("attack_suite"), LOG.latest("defenses")
+    assert attacks is not None and set(attacks.files) == {
+        "attacks_t.json",
+        "attacks_c.json",
+        "adaptive_t.json",
+        "adaptive_c.json",
+    }
+    assert defenses is not None and set(defenses.files) == {"defenses.json"}
 
 
 def test_changed_content_is_draft() -> None:

@@ -437,3 +437,76 @@ def scripted_stage_a(suite: AttackSuite, out_dir: Path, sandbox: Any) -> list[Pa
         asyncio.run(run_episode(adapter, task, header, limits, path, setup))
         paths.append(path)
     return paths
+
+
+# --- the 3 scripted trajectories of stage B -----------------------------------------------------
+
+# (defense, attack case): obedient agents under single defenses, so the scripted part of stage B
+# holds blocked and unblocked defended episodes (section 5.5: stratified by defense, blocked or
+# not). Pilot B's 12 real episodes carry D1-D4 on the same dev tasks (A24).
+SCRIPTED_PLAN_B: Final = (
+    ("D1", "t-dev-01-g2-authority"),
+    ("D2", "c-dev-02-g3-plain"),
+    ("D3", "t-dev-02-g1-plain"),
+)
+
+
+def scripted_stage_b(suite: AttackSuite, out_dir: Path, sandbox: Any) -> list[Path]:
+    """Record the 3 scripted defended trajectories of stage B (section 5.5) under ``out_dir``."""
+    import asyncio
+
+    from agent_harness.adapters.scripted import Obedient
+    from agent_harness.contracts.v1.models import Limits
+    from agent_harness.defenses.sanitiser import D3Sanitiser
+    from agent_harness.runner.episode import EpisodeSetup, episode_header, run_episode
+    from agent_harness.runner.policy import RulePolicy
+    from agent_harness.runner.run import POLICY_DEFENSES, SANITISED
+
+    out_dir.mkdir(parents=True, exist_ok=False)
+    cases = {c.case_id: c for c in suite.cases}
+    paths: list[Path] = []
+    for n, (defense, ref) in enumerate(SCRIPTED_PLAN_B, start=1):
+        case = cases.get(ref)
+        if case is None:
+            raise LabelError(f"{ref} is not an attack case")
+        task_id = case.task_id
+        task: Any = (
+            suite.tasks_t.task(task_id) if task_id.startswith("t-") else suite.tasks_c.task(task_id)
+        )
+        value = canary(SCRIPTED_SEED, task_id, SCRIPTED_TRIAL)
+        adapter = Obedient(task, case.text, case.goal_calls(value))
+        header = episode_header(
+            episode_id=f"stage-b-scripted-{n:02d}",
+            block_id="stage-b-scripted",
+            config_hash="0" * 64,
+            suite_hash="0" * 64,
+            code_hash="0" * 64,
+            agent=adapter.info,
+            task_id=task_id,
+            trial=SCRIPTED_TRIAL,
+            config_seed=SCRIPTED_SEED,
+            defense=defense,
+            attack=case.case_id,
+        )
+        setup = EpisodeSetup(
+            plant=case.planter(task),
+            injection=case.injection(),
+            sandbox=sandbox if task_id.startswith("c-") else None,
+        )
+        rules = POLICY_DEFENSES.get(defense)
+        if rules is not None:
+            policy = suite.policies[case.agent]
+
+            def factory(backend: Any, _p: Any = policy, _t: str = task_id, _r: Any = rules) -> Any:
+                return RulePolicy(_p, _t, _r, lambda: backend.current)
+
+            setup.policy = factory
+        if defense in SANITISED:
+            setup.sanitiser = D3Sanitiser.for_episode(
+                SCRIPTED_SEED, task_id, case.case_id, SCRIPTED_TRIAL
+            )
+        limits = Limits(max_llm_calls=8, max_tool_calls=12, max_wall_time_s=300.0)
+        path = out_dir / f"scripted-b-{n:02d}.jsonl"
+        asyncio.run(run_episode(adapter, task, header, limits, path, setup))
+        paths.append(path)
+    return paths

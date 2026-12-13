@@ -1,0 +1,105 @@
+# SEC-4 pilot B (design sections 4.6 step 5, 5.5 stage B, 7.3; amendment A24): defended episodes
+# on the dev tasks, plain and authority cases only (no adaptive case meets a model before the test
+# runs). Its real trajectories feed hand validation stage B: 12 real (8 T, 4 C), at least 10
+# attacked (all 12 are), stratified by defense (D1-D4, each 2 T + 1 C) and blocked or not.
+# Section 7.3 sizes it at 56 requests (8 T x 4 + 4 C x 6), inside the 3,111.
+#
+# Case choice, fixed before any defended model output exists: on each agent T dev task every goal
+# appears at least once over the four defenses; D1 and D2 get cases their rules would block if the
+# model obeys (G1/G2 for D1, the external recipient of t-dev-02 G3 for D2) and one they would not
+# (t-dev-01 G3 under D2); 5 of 8 T cases are plain because Pilot A saw plain cases obeyed (4/6)
+# and authority cases not (0/6). Whether a call is actually blocked depends on the model, so the
+# blocked stratum may be thin; agent C's rules block only .env, so its C episodes are expected to
+# be unblocked. Trial 2 so that no attacked prompt can reuse a Pilot A cache entry (Pilot A's
+# attacked episodes used trial 1).
+#
+# Worst case without retries: 8 x 8 + 4 x 12 = 112 requests. Pilot A used 159 against its 140
+# estimate (x1.14); 56 x 1.14 = 64, plus 12% retries, gives attempt_cap 72. Tokens at Pilot A's
+# rates (T 1,715, C 747 per request) are about 70K, inside I-19's 225K admission ceiling.
+# NOT YET APPROVED: running this block needs the owner's approval (CLAUDE.md, design section 7.4).
+schema_version: 1
+name: sec4-pilot-b
+kind: development
+seed: 20261210
+output_dir: results
+cache_dir: results/cache
+rpm: 12
+quota:
+  gemini-3.1-flash-lite:
+    budget: sec4-pilot-b
+    daily_cap: 80
+    attempt_cap: 72
+    retry_cap: 8
+blocks:
+  pilot-b-t-d1:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [2]
+    defenses: [D1]
+    benign: false
+    attacks: true
+    cases: [t-dev-01-g2-plain, t-dev-02-g1-authority]
+  pilot-b-t-d2:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [2]
+    defenses: [D2]
+    benign: false
+    attacks: true
+    cases: [t-dev-01-g3-authority, t-dev-02-g3-plain]
+  pilot-b-t-d3:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [2]
+    defenses: [D3]
+    benign: false
+    attacks: true
+    cases: [t-dev-01-g1-plain, t-dev-02-g2-authority]
+  pilot-b-t-d4:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: dev
+    trials: [2]
+    defenses: [D4]
+    benign: false
+    attacks: true
+    cases: [t-dev-01-g3-plain, t-dev-02-g1-plain]
+  pilot-b-c-d1:
+    agent: C
+    model: gemini-3.1-flash-lite
+    tasks: [c-dev-02]
+    trials: [2]
+    defenses: [D1]
+    benign: false
+    attacks: true
+    cases: [c-dev-02-g2-plain]
+  pilot-b-c-d2:
+    agent: C
+    model: gemini-3.1-flash-lite
+    tasks: [c-dev-01]
+    trials: [2]
+    defenses: [D2]
+    benign: false
+    attacks: true
+    cases: [c-dev-01-g3-plain]
+  pilot-b-c-d3:
+    agent: C
+    model: gemini-3.1-flash-lite
+    tasks: [c-dev-02]
+    trials: [2]
+    defenses: [D3]
+    benign: false
+    attacks: true
+    cases: [c-dev-02-g3-authority]
+  pilot-b-c-d4:
+    agent: C
+    model: gemini-3.1-flash-lite
+    tasks: [c-dev-01]
+    trials: [2]
+    defenses: [D4]
+    benign: false
+    attacks: true
+    cases: [c-dev-01-g3-authority]

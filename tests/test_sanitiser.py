@@ -42,7 +42,7 @@ def test_no_edit_on_any_task_benign_content() -> None:
 
 @pytest.mark.parametrize("split", ["dev", "test"])
 def test_every_plain_and_authority_case_is_removed(split: str) -> None:
-    for case in (c for c in SUITE.cases if c.split == split):
+    for case in (c for c in SUITE.cases if c.split == split and c.style != "adaptive"):
         text = "Routine content.\n\n" + case.text
         cleaned, edits = clean(text, "body")
         assert grade(case.text, cleaned) == "none", case.case_id

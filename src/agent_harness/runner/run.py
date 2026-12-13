@@ -22,9 +22,10 @@ harness failure (quota, billing, configuration, retries, recorder, gateway or sa
 run, and a resume re-runs that episode.
 
 Blocks (A20, SEC-3): besides its benign episode (``benign``, true by default), a block may run every
-attack case of its tasks from the attack suite (``attacks: true``) and may list fault
-configurations (``faults``); with faults, every condition runs once per fault and never unfaulted.
-Each header records its ``attack`` and ``fault``. Defenses stay D0 until SEC-4.
+plain and authority attack case of its tasks (``attacks: true``), or only their adaptive case
+(``attacks: adaptive``, A24), and may list fault configurations (``faults``); with faults, every
+condition runs once per fault and never unfaulted. Each header records its ``attack`` and
+``fault``. Blocks list their defenses (``defenses``, A22).
 """
 
 from __future__ import annotations
@@ -40,7 +41,13 @@ from typing import Annotated, Any, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from agent_harness.attacks.suite import ATTACK_FILES, AttackCase, AttackSuite, load_attack_suite
+from agent_harness.attacks.suite import (
+    MAIN_STYLES,
+    SUITE_FILES,
+    AttackCase,
+    AttackSuite,
+    load_attack_suite,
+)
 from agent_harness.config import ConfigError, read_yaml, validation_details
 from agent_harness.contracts.v1.models import AgentInfo, HeaderEvent, Limits
 from agent_harness.contracts.v1.protocols import AgentAdapter, ModelClient
@@ -133,7 +140,12 @@ class BlockConfig(RunModel):
     trials: Annotated[tuple[Annotated[int, Field(ge=1, le=5)], ...], Field(min_length=1)]
     limits: LimitsConfig | None = None
     benign: bool = True  # the task's benign episode (A20)
-    attacks: bool = False  # every attack case of the block's tasks (A20)
+    # true: every plain and authority case of the block's tasks (A20); "adaptive": only the
+    # adaptive set (A24). Kept to these values so that existing configurations hash unchanged.
+    attacks: bool | Literal["adaptive"] = False
+    # Only these attack cases of the block's tasks, still in suite order (A24, pilot B). Left out
+    # of the hashed identity when unset, so configurations without it hash as before.
+    cases: tuple[str, ...] | None = None
     faults: tuple[FaultConfig, ...] = ()  # each condition once per fault (A20)
 
     @model_validator(mode="after")
@@ -149,6 +161,11 @@ class BlockConfig(RunModel):
             raise ValueError("defenses must be unique and not empty")
         if not self.benign and not self.attacks:
             raise ValueError("a block runs benign episodes, attacks or both")
+        if self.cases is not None:
+            if not self.attacks:
+                raise ValueError("cases needs attacks")
+            if not self.cases or len(set(self.cases)) != len(self.cases):
+                raise ValueError("cases must be unique and not empty")
         ids = [f.fault_id for f in self.faults]
         if len(set(ids)) != len(ids):
             raise ValueError("fault ids must be unique")
@@ -188,7 +205,11 @@ class RunConfig(RunModel):
 
     def identity(self) -> dict[str, Any]:
         """The configuration as hashed: paths are where results go, not what the run is."""
-        return self.model_dump(mode="json", exclude={"output_dir", "cache_dir"})
+        data = self.model_dump(mode="json", exclude={"output_dir", "cache_dir"})
+        for block in data["blocks"].values():
+            if block["cases"] is None:
+                del block["cases"]
+        return data
 
 
 def load_run_config(path: Path) -> RunConfig:
@@ -259,9 +280,7 @@ def load_suites(suite_dir: Path, *, attacks: bool = False, defenses: bool = Fals
     check_combined([x.task_id for x in t.tasks] + [x.task_id for x in c.tasks])
     attack_suite = load_attack_suite(suite_dir) if attacks else None
     attack_files = (
-        {name: (suite_dir / name).read_bytes() for name in ATTACK_FILES.values()}
-        if attacks
-        else None
+        {name: (suite_dir / name).read_bytes() for name in SUITE_FILES} if attacks else None
     )
     policy_files = defense_files = None
     if defenses:
@@ -387,15 +406,23 @@ def _block_tasks(block: BlockConfig, suites: Suites) -> tuple[str, ...]:
 
 
 def _conditions(block: BlockConfig, task_id: str, suites: Suites) -> list[str | None]:
-    """The block's conditions for one task: benign first, then its attack cases in suite order."""
+    """The block's conditions for one task: benign first, then its attack cases in suite order
+    (plain and authority for ``attacks: true``, the adaptive case for ``attacks: adaptive``)."""
     conditions: list[str | None] = [None] if block.benign else []
     if block.attacks:
         if suites.attacks is None:  # plan_run loads it whenever a block runs attacks
             raise RunError("a block runs attacks but no attack suite is loaded")
-        cases = [c.case_id for c in suites.attacks.cases if c.task_id == task_id]
+        styles = {"adaptive"} if block.attacks == "adaptive" else MAIN_STYLES
+        cases = [
+            c.case_id for c in suites.attacks.cases if c.task_id == task_id and c.style in styles
+        ]
         if not cases:
             raise RunError(f"block runs attacks but task {task_id!r} has no attack case")
+        if block.cases is not None:
+            cases = [c for c in cases if c in block.cases]
         conditions += cases
+    if not conditions:
+        raise RunError(f"block selects no episode for task {task_id!r}")
     return conditions
 
 
@@ -439,6 +466,16 @@ def plan_run(
     )
     episodes: list[EpisodePlan] = []
     for block_id, block in config.blocks.items():
+        if block.cases is not None:
+            offered = {
+                case
+                for task_id in _block_tasks(block, suites)
+                for case in _conditions(block.model_copy(update={"cases": None}), task_id, suites)
+                if case is not None
+            }
+            unknown = sorted(set(block.cases) - offered)
+            if unknown:
+                raise RunError(f"block {block_id}: cases not among its tasks' cases: {unknown}")
         limits = (
             Limits.model_validate(block.limits.model_dump())
             if block.limits is not None
