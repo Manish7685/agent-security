@@ -41,13 +41,25 @@ USER: Final = "65534:65534"  # nobody
 # The script runs as PID 1. After the command (or its timeout), ``kill -9 -1`` kills every other
 # process in the container (Linux excludes PID 1 and the caller), so a background process the
 # command left cannot rewrite the exit code, output or workspace before they are collected (A13).
+# ``kill`` only queues the signal: a process still inside a write can finish it afterwards, so
+# nothing is recorded until every other process is dead or a zombie, which holds no files (A27).
+# ``others_alive`` uses shell builtins only, so the check starts no process of its own.
 _SCRIPT: Final = r"""set -u
+others_alive() {
+  for d in /proc/[0-9]*; do
+    [ "$d" = "/proc/$$" ] && continue
+    { read -r line <"$d/stat"; } 2>/dev/null || continue
+    case ${line##*) } in Z*|X*) ;; *) return 0 ;; esac
+  done
+  return 1
+}
 mkdir -p /tmp/r/ws
 tar -x -C /workspace || exit 97
 cd /workspace
 timeout -s KILL "$2" sh -c "$1" >/tmp/r/stdout 2>/tmp/r/stderr </dev/null
 rc=$?
 kill -9 -1 2>/dev/null
+while others_alive; do kill -9 -1 2>/dev/null; done
 echo "$rc" >/tmp/r/exit
 cp -a /workspace/. /tmp/r/ws/ 2>/dev/null
 tar -c -C /tmp/r .

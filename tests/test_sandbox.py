@@ -231,6 +231,14 @@ def test_isolation_tmpfs_mounts_are_noexec_and_nosuid() -> None:
     assert result.stdout == "VIA_INTERPRETER\n"
 
 
+def test_nothing_is_recorded_until_the_leftover_processes_are_gone() -> None:
+    """A27: the kill signal is asynchronous, so the script waits before it records anything."""
+    script = docker_command("true", 5)[-4]
+    wait = script.index("while others_alive")
+    assert script.index("kill -9 -1") < wait < script.index(">/tmp/r/exit")
+    assert wait < script.index("cp -a /workspace")
+
+
 @docker
 def test_isolation_leftover_processes_cannot_forge_results() -> None:
     """A background process the command leaves is killed before exit code and files are read."""
