@@ -13,7 +13,7 @@ rpm: 12
 quota:
   gemini-3.1-flash-lite:
     budget: sec3-reval-a
-    daily_cap: 110
+    daily_cap: 150  # the design's app cap; the day's count includes other budgets (pilot B: 42)
     attempt_cap: 110
     retry_cap: 12
 blocks:
