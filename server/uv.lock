@@ -7,7 +7,7 @@ exclude-newer = "2026-11-17T00:00:00Z"
 
 [[package]]
 name = "agent-harness-dashboard"
-version = "0.1.0"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "agent-harness-sec", extra = ["agents", "gemini"] },
@@ -42,7 +42,7 @@ dev = [
 
 [[package]]
 name = "agent-harness-sec"
-version = "0.1.0"
+version = "1.0.0"
 source = { editable = "../" }
 dependencies = [
     { name = "pydantic" },

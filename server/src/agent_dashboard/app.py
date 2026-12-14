@@ -27,7 +27,7 @@ def create_app(
         else allow_model_runs
     )
     store = Store(root)
-    app = FastAPI(title="Agent harness dashboard", version="0.1.0")
+    app = FastAPI(title="Agent harness dashboard", version="1.0.0")
     # a page on another site must not reach the launcher through a rebound DNS name
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 

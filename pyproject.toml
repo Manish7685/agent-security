@@ -1,6 +1,6 @@
 [project]
 name = "agent-harness-sec"
-version = "0.1.0"
+version = "1.0.0"
 description = "Framework-agnostic harness for measuring the reliability and security of tool-using agents."
 readme = "README.md"
 license = "MIT"

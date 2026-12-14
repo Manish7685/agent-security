@@ -10,7 +10,7 @@ ruff = "2026-11-20T00:00:00Z"
 
 [[package]]
 name = "agent-harness-sec"
-version = "0.1.0"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },

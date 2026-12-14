@@ -1,7 +1,7 @@
 {
   "name": "agent-harness-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "SEC-5: dashboard for stored agent-harness runs (local use).",
   "license": "MIT",
