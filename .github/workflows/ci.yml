@@ -91,6 +91,39 @@ jobs:
           "$RUNNER_TEMP/pip-env/$b/python" -m pip install -e .
           "$RUNNER_TEMP/pip-env/$b/python" -c "import agent_harness; print(agent_harness.__version__)"
 
+  dashboard:
+    name: dashboard (service, web, demo image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Service types and tests (its own locked environment)
+        working-directory: server
+        run: |
+          uv sync --locked
+          uv run mypy
+          uv run pytest -q
+      - name: Web tests and build
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+      - name: The demo image starts and runs a scripted episode set
+        run: |
+          docker compose up -d --build --wait dashboard
+          curl -sf -X POST http://localhost:8000/api/launch -H "content-type: application/json" -d '{}'
+          docker compose down -v
+
   pre-commit:
     name: pre-commit hooks
     runs-on: ubuntu-latest

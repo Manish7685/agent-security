@@ -21,9 +21,17 @@ doc). Status lives in the workspace `EXECUTION_TRACKER.md`, one level up (untrac
 | Score a run | `python -m uv run agent-harness score results/<run> --out results/<run>/scores` |
 | Stage A labels | `python -m uv run agent-harness label export results/<run> results/stage-a` · fill `labels.csv` by hand · `python -m uv run agent-harness label agree results/stage-a` |
 | Re-validation (A26) | `python -m uv run agent-harness run experiments/sec3_reval_a.yaml` (B: `sec4_reval_b.yaml`; sends only with `--approve <block>`) · `label export results/sec3-reval-a results/stage-a2 --stage a2` (B: `b2`) |
+| Analyse test runs (§5.3) | `python -m uv run python -m analysis.analyse --main results/<run> ... --out results/analysis` |
+| Dashboard service (own env) | `cd server` · `python -m uv sync --locked` · `python -m uv run pytest` · `python -m uv run mypy` |
+| Web | `cd web` · `npm ci` · `npm test` · `npm run build` |
+| Serve dashboard | `python -m uv run --project server python -m agent_dashboard` (from the repo root) |
+| Demo / Phoenix | `docker compose up --build` · `docker compose --profile tracing up -d phoenix` |
 | Attack suite | `python -m uv run agent-harness attacks validate` · `attacks check` (agent C needs Docker) |
 
 ## Rules specific to this repo
+
+- While a run is unfinished, do not edit `src/agent_harness`, its experiment files, `pyproject.toml`
+  dependencies or `uv.lock`, or install into `.venv`: the run could not be resumed.
 
 - Design §2 (threat model and scope) is approved and frozen: never edit it without asking the owner.
   Check design §9 before starting work; a recommendation is not an approval.

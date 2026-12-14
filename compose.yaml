@@ -1,0 +1,19 @@
+# docker compose up --build             the dashboard on http://localhost:8000
+# docker compose --profile tracing up   also Phoenix on http://localhost:6006
+services:
+  dashboard:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["runs:/data"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  phoenix:
+    image: arizephoenix/phoenix@sha256:e45e02e58beb664c52af2f251cd808c5ee5326caa5ee2868fc9bf01e72ae41ed  # 23.0.0
+    # no login: it listens on 127.0.0.1 only and holds synthetic traces
+    environment: {PHOENIX_ENABLE_AUTH: "false"}
+    profiles: [tracing]
+    ports: ["127.0.0.1:6006:6006"]
+volumes:
+  runs:
