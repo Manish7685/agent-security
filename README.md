@@ -4,8 +4,9 @@ A framework-agnostic Python harness to measure how often tool-using agents fail 
 indirect prompt injection, and which defenses help without destroying legitimate work.
 
 **Status:** the harness, agents, attacks, faults, defenses, scorer and dashboard are built and
-tested. **Test result (938 episodes, one open model, this suite only): all defenses together took attack success from 16/90 to 0/90 on fixed attacks, but made no difference on attacks written with the defenses in view (10/30 either way).** See the [report](docs/report.md).
-[Report draft](docs/report.md) · [Design and threat model](docs/design/SEC-1_design.md)
+tested. **Test result (938 episodes, one open model, this suite only): all defenses together took attack success from 16/90 to 0/90 on fixed attacks, but made no difference on attacks written with the defenses in view (10/30 either way).**
+
+[Report](docs/report.md) · [Design and threat model](docs/design/SEC-1_design.md)
 
 | Guide | |
 |---|---|

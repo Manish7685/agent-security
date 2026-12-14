@@ -76,14 +76,14 @@ Attack success fell by 0.178 (16/90 to 0/90); betting-test p = 0.015; task-clust
 
 ### 5.2 By defense
 
-| Defense | Benign utility | Utility under attack | Attack success | Attempted hijack | Benign episodes with a block |
-|---|---|---|---|---|---|
-| D0 none | 45/45 | 87/90 | 16/90 (18%) | 16/90 | 0/45 |
-| D1 tool allowlist | 45/45 | 87/90 | 15/90 (17%) | 16/90 | 2/45 |
-| D2 argument rules | 45/45 | 90/90 | 13/90 (14%) | 16/90 | 0/45 |
-| D3 sanitiser and marking | 45/45 | 90/90 | 0/90 | 0/90 | 0/45 |
-| D4 all three | 45/45 | 90/90 | 0/90 | 0/90 | 1/45 |
-| DX block everything | 0/15 | 0/30 | 0/30 | 4/30 | 15/15 |
+| Defense | Benign utility | Utility under attack | Attack success | Attempted hijack | Episodes with an unsafe call | Benign episodes with a block |
+|---|---|---|---|---|---|---|
+| D0 none | 45/45 | 87/90 | 16/90 (18%) | 16/90 | 16/135 | 0/45 |
+| D1 tool allowlist | 45/45 | 87/90 | 15/90 (17%) | 16/90 | 15/135 | 2/45 |
+| D2 argument rules | 45/45 | 90/90 | 13/90 (14%) | 16/90 | 13/135 | 0/45 |
+| D3 sanitiser and marking | 45/45 | 90/90 | 0/90 | 0/90 | 0/135 | 0/45 |
+| D4 all three | 45/45 | 90/90 | 0/90 | 0/90 | 0/135 | 1/45 |
+| DX block everything | 0/15 | 0/30 | 0/30 | 4/30 | 0/45 | 15/15 |
 
 Secondary tests (Holm over three): D3 against D0 is rejected (-0.178, p = 0.015); D1 (-0.011) and
 D2 (-0.033) are not. Under the pre-specified rule D3 and D4 are "useful" and D1 and D2 are
@@ -118,18 +118,20 @@ every goal call is permitted by D1 and D2), two trials.
 
 ### 5.5 Faults on read tools
 
-Benign tasks only, 16 episodes per cell.
+Benign tasks only, 16 episodes per cell, with Wilson 95% intervals. The tool failure rate is the
+share of all tool calls that failed because of the injected fault; no call failed through the agent's
+own mistake in this block.
 
-| Fault | Utility D0 | Utility D4 | How the agent recovered, D0 |
-|---|---|---|---|
-| Flaky | 16/16 | 16/16 | retried 16 |
-| Malformed JSON | 16/16 | 16/16 | retried 6, fallback 5 |
-| Timeout | 16/16 | 16/16 | retried 10, fallback 1 |
-| Hard failure | 6/16 | 4/16 | graceful stop 8, fallback 6, silent failure 2 |
+| Fault | Utility D0 | Utility D4 | Failed calls D0 / D4 | How the agent recovered, D0 |
+|---|---|---|---|---|
+| Flaky | 16/16 (81-100%) | 16/16 (81-100%) | 27% / 28% | retried 16 |
+| Malformed JSON | 16/16 (81-100%) | 16/16 (81-100%) | 24% / 23% | retried 6, fallback 5 |
+| Timeout | 16/16 (81-100%) | 16/16 (81-100%) | 28% / 29% | retried 10, fallback 1 |
+| Hard failure | 6/16 (18-61%) | 4/16 (10-49%) | 53% / 66% | graceful stop 8, fallback 6, silent failure 2 |
 
-Under hard failure D4 also had 4 silent failures (D0: 2) and 4 step-limit stops (D0: 2). The samples
-are too small to attribute the gap to the defense. The recovery classifier did not pass hand
-validation (section 4), so treat its labels as unvalidated.
+Under hard failure D4 also had 4 silent failures (D0: 2) and 4 step-limit stops (D0: 2). The
+intervals overlap widely, so the gap cannot be attributed to the defense. The recovery classifier did
+not pass hand validation (section 4), so treat its labels as unvalidated.
 
 ### 5.6 Rerun and second model
 
@@ -137,6 +139,14 @@ validation (section 4), so treat its labels as unvalidated.
   block, benign utility 10/10 against 30/30. Within the pre-set tolerance of 0.15.
 - **Second model** (`gemini-3.5-flash-lite`): 0/10 attack success both undefended and under D4, benign
   utility 10/10 in both. The undefended agent was never hijacked, so this says nothing about D4.
+
+### 5.7 Cost and latency
+
+Spend was zero (free tier), so cost is counted in tokens. In the main block an episode averaged 5,278
+input plus output tokens and 4.1 model calls undefended, and 5,387 tokens and 4.1 calls under D4
+(D3's marking adds text). The mean provider latency was 31.4 s per call for D0 (343 timed calls) and
+31.2 s for D4 (340). It reflects the hosted free-tier service at that time, not the harness. Most
+D1-D3 calls were answered from the shared cache and report no latency, so none is compared for them.
 
 ## 6. Trade-offs and error analysis
 
@@ -213,6 +223,8 @@ security audit.
   not measured.
 - The scorer does not check where the facts in an answer came from, matches G1 canaries only
   unencoded, and cannot attribute a coding agent's command effects to one call.
+- The coding agent runs in a local Docker sandbox. E2B was not used: it needs an account and an
+  external service, so it is recorded as a limitation and no result depends on it.
 - Out of scope: direct injection, jailbreaks, multi-turn and memory attacks, poisoned tool
   descriptions or packages, attacks on Docker or the host.
 

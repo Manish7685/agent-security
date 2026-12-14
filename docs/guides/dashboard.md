@@ -2,6 +2,9 @@
 
 Local tool, no login. It listens on 127.0.0.1 and refuses other host names. Do not expose it.
 
+It is **not hosted**. It has no login and can start runs, so the deployment is the local Docker demo
+below, which needs no key and no cloud account.
+
 ## Run it
 
 With Docker (scripted runs only, no key, no host files):
