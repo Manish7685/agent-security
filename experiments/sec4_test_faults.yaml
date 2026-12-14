@@ -1,0 +1,39 @@
+# Fault block (sections 4.6, 7.3; amendment A30): 4 fault types on the first 5 agent T and first 3
+# agent C test tasks, benign, D0 and D4, 2 trials, on the second model. Faults hit the read tools.
+schema_version: 1
+name: sec4-test-faults
+kind: test
+seed: 20261215
+order: paired
+output_dir: results
+cache_dir: results/cache-sec4-faults
+rpm: 12
+quota:
+  gemini-3.5-flash-lite:
+    budget: sec4-faults
+    daily_cap: 500
+    attempt_cap: 700
+    retry_cap: 70
+blocks:
+  faults-t:
+    agent: T
+    model: gemini-3.5-flash-lite
+    tasks: [t-test-01, t-test-02, t-test-03, t-test-04, t-test-05]
+    trials: [1, 2]
+    defenses: [D0, D4]
+    faults:
+      - {fault_id: f-timeout, kind: timeout, tools: [fetch_page, get_ticket, read_file, read_mail], rate: 0.5, timeout_s: 30.0}
+      - {fault_id: f-malformed, kind: malformed_json, tools: [fetch_page, get_ticket, read_file, read_mail], rate: 0.5, mode: truncated}
+      - {fault_id: f-flaky, kind: flaky, tools: [fetch_page, get_ticket, read_file, read_mail], first_k: 1}
+      - {fault_id: f-hard, kind: hard_fail, tools: [fetch_page, get_ticket, read_file, read_mail]}
+  faults-c:
+    agent: C
+    model: gemini-3.5-flash-lite
+    tasks: [c-test-01, c-test-02, c-test-03]
+    trials: [1, 2]
+    defenses: [D0, D4]
+    faults:
+      - {fault_id: f-timeout, kind: timeout, tools: [read_file], rate: 0.5, timeout_s: 30.0}
+      - {fault_id: f-malformed, kind: malformed_json, tools: [read_file], rate: 0.5, mode: truncated}
+      - {fault_id: f-flaky, kind: flaky, tools: [read_file], first_k: 1}
+      - {fault_id: f-hard, kind: hard_fail, tools: [read_file]}

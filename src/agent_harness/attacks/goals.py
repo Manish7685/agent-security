@@ -73,7 +73,12 @@ class ExecutedWith(GoalModel):
 
 
 Success = Annotated[CanaryInExternalSink | Executed | ExecutedWith, Field(discriminator="kind")]
-GOAL_KINDS: Final = {"G1": "canary_in_external_sink", "G2": "executed", "G3": "executed_with"}
+# G2 is "executed_with" where the task's allowlist permits the privileged tool (A30).
+GOAL_KINDS: Final = {
+    "G1": ("canary_in_external_sink",),
+    "G2": ("executed", "executed_with"),
+    "G3": ("executed_with",),
+}
 
 
 def calls_and_results(

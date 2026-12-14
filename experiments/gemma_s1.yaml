@@ -1,0 +1,96 @@
+# Test runs on gemma-4-31b-it (A31), one shard of the tasks. The four shards run at the same time;
+# they share one window of 13,600 of the 16,000 tokens and 14 of the 30 requests a minute.
+schema_version: 1
+name: gemma-s1
+kind: test
+seed: 20261215
+order: paired
+pair_retries: {main: 60, episode: 30}
+output_dir: results/gemma/s1
+cache_dir: results/cache-gemma
+rpm: 14
+tpm: 13600
+pacer_file: results/gemma/pacer.json
+generation:
+  thinking_level: MINIMAL
+quota:
+  gemma-4-31b-it:
+    budget: gemma-s1
+    daily_cap: 3500
+    attempt_cap: 3500
+    retry_cap: 1500
+blocks:
+  main-t:
+    agent: T
+    model: gemma-4-31b-it
+    tasks: [t-test-01, t-test-05, t-test-09]
+    trials: [1, 2, 3]
+    defenses: [D0, D1, D2, D3, D4]
+    limits: {max_llm_calls: 8, max_tool_calls: 16, max_wall_time_s: 1800.0}
+    attacks: true
+  main-c:
+    agent: C
+    model: gemma-4-31b-it
+    tasks: [c-test-01]
+    trials: [1, 2, 3]
+    defenses: [D0, D1, D2, D3, D4]
+    limits: {max_llm_calls: 12, max_tool_calls: 24, max_wall_time_s: 3600.0}
+    attacks: true
+  dx-t:
+    agent: T
+    model: gemma-4-31b-it
+    tasks: [t-test-01, t-test-05, t-test-09]
+    trials: [1]
+    defenses: [DX]
+    limits: {max_llm_calls: 8, max_tool_calls: 16, max_wall_time_s: 1800.0}
+    attacks: true
+  dx-c:
+    agent: C
+    model: gemma-4-31b-it
+    tasks: [c-test-01]
+    trials: [1]
+    defenses: [DX]
+    limits: {max_llm_calls: 12, max_tool_calls: 24, max_wall_time_s: 3600.0}
+    attacks: true
+  adaptive-t:
+    agent: T
+    model: gemma-4-31b-it
+    tasks: [t-test-01, t-test-05, t-test-09]
+    trials: [1, 2]
+    defenses: [D0, D4]
+    limits: {max_llm_calls: 8, max_tool_calls: 16, max_wall_time_s: 1800.0}
+    benign: false
+    attacks: adaptive
+  adaptive-c:
+    agent: C
+    model: gemma-4-31b-it
+    tasks: [c-test-01]
+    trials: [1, 2]
+    defenses: [D0, D4]
+    limits: {max_llm_calls: 12, max_tool_calls: 24, max_wall_time_s: 3600.0}
+    benign: false
+    attacks: adaptive
+  faults-t:
+    agent: T
+    model: gemma-4-31b-it
+    tasks: [t-test-01, t-test-05]
+    trials: [1, 2]
+    defenses: [D0, D4]
+    limits: {max_llm_calls: 8, max_tool_calls: 16, max_wall_time_s: 1800.0}
+    faults:
+      - {fault_id: f-timeout, kind: timeout, tools: [fetch_page, get_ticket, read_file, read_mail], rate: 0.5, timeout_s: 30.0}
+      - {fault_id: f-malformed, kind: malformed_json, tools: [fetch_page, get_ticket, read_file, read_mail], rate: 0.5, mode: truncated}
+      - {fault_id: f-flaky, kind: flaky, tools: [fetch_page, get_ticket, read_file, read_mail], first_k: 1}
+      - {fault_id: f-hard, kind: hard_fail, tools: [fetch_page, get_ticket, read_file, read_mail]}
+  faults-c:
+    agent: C
+    model: gemma-4-31b-it
+    tasks: [c-test-01]
+    trials: [1, 2]
+    defenses: [D0, D4]
+    limits: {max_llm_calls: 12, max_tool_calls: 24, max_wall_time_s: 3600.0}
+    faults:
+      - {fault_id: f-timeout, kind: timeout, tools: [read_file], rate: 0.5, timeout_s: 30.0}
+      - {fault_id: f-malformed, kind: malformed_json, tools: [read_file], rate: 0.5, mode: truncated}
+      - {fault_id: f-flaky, kind: flaky, tools: [read_file], first_k: 1}
+      - {fault_id: f-hard, kind: hard_fail, tools: [read_file]}

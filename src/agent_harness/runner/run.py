@@ -34,7 +34,7 @@ import json
 import logging
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Final, Literal, Self
@@ -54,7 +54,7 @@ from agent_harness.contracts.v1.protocols import AgentAdapter, ModelClient
 from agent_harness.defenses.sanitiser import DEFENSES_FILE, D3Sanitiser
 from agent_harness.faults import FaultConfig, SeededFaults
 from agent_harness.hashing import labelled_sha256
-from agent_harness.llm.errors import ModelFailure
+from agent_harness.llm.errors import ModelFailure, QuotaExhausted
 from agent_harness.llm.ledger import TokenAdmissionDeferred, write_json_atomic
 from agent_harness.recorder.writer import RecorderError
 from agent_harness.runner.coding_tasks import (
@@ -67,6 +67,7 @@ from agent_harness.runner.episode import EpisodeSetup, episode_header, run_episo
 from agent_harness.runner.gateway import GatewayAborted
 from agent_harness.runner.hooks import Policy
 from agent_harness.runner.identity import code_hash, installed_distributions, lock_hash
+from agent_harness.runner.order import Cell, pair_id, sort_key
 from agent_harness.runner.policy import (
     POLICY_FILES,
     BlockAll,
@@ -90,10 +91,12 @@ _log = logging.getLogger(__name__)
 
 # I-19 token admission control (owner's design, 2026-12-08). Planning figures are engineering
 # estimates with a 1.5x margin over SEC-2's measured means (T 1,657, C 727 tokens per request,
-# A16), not measurements; the ceiling is a planning limit below the owner-reported 250K tokens per
-# day, not a provider-side cap. Pilot A's measurements are reviewed and the owner re-decides them.
+# A16), not measurements. The ceiling was 225,000 while 250K tokens was recorded as a daily limit;
+# the owner corrected it to a per-minute limit (A28), which 12 requests a minute stay far below. The
+# ceiling is now only a runaway guard, not a provider limit: A31 raised it from 2M for Gemma, whose
+# free tier allows 14,400 requests a day. Tokens per minute are paced by ``tpm``.
 TOKEN_PLANNING: Final[dict[str, int]] = {"T": 2_500, "C": 1_100}
-TOKEN_ADMISSION_CEILING: Final = 225_000
+TOKEN_ADMISSION_CEILING: Final = 40_000_000
 STATE_FORMAT: Final = "agent-harness/run-state/v1"
 TASK_FILES: Final = {"T": "tasks_t.json", "C": "tasks_c.json"}
 # Hard caps of section 7.3 (8 and 12 LLM calls); tool calls and wall time are implementer's
@@ -184,6 +187,13 @@ class GenerationConfig(RunModel):
     thinking_level: Annotated[str, Field(pattern=r"^[A-Z]+$")] | None = None
 
 
+class PairRetries(RunModel):
+    """The retry reserve A of one pair (section 7.4, I-13; A30)."""
+
+    main: Annotated[int, Field(ge=0)] = 12  # pairs of 48 (T) or 72 (C) requests
+    episode: Annotated[int, Field(ge=0)] = 4  # pairs of 16 (T) or 24 (C) requests
+
+
 class RunConfig(RunModel):
     schema_version: Literal[1]
     name: BlockId
@@ -192,7 +202,11 @@ class RunConfig(RunModel):
     output_dir: str = "results"
     cache_dir: str = "results/cache"
     rpm: Annotated[int, Field(ge=1, le=15)] = 12  # section 7.3 paces at 12 of the 15 allowed
+    tpm: Annotated[int, Field(ge=1000)] | None = None  # tokens in any 60 seconds (A31)
+    pacer_file: str | None = None  # a window shared by runs that go at the same time (A31)
     generation: GenerationConfig = GenerationConfig()
+    order: Literal["plan", "paired"] = "plan"  # "paired": section 5.3's order (A30)
+    pair_retries: PairRetries = PairRetries()
     quota: dict[ModelId, QuotaConfig]
     blocks: Annotated[dict[BlockId, BlockConfig], Field(min_length=1)]
 
@@ -205,10 +219,14 @@ class RunConfig(RunModel):
 
     def identity(self) -> dict[str, Any]:
         """The configuration as hashed: paths are where results go, not what the run is."""
-        data = self.model_dump(mode="json", exclude={"output_dir", "cache_dir"})
+        data = self.model_dump(mode="json", exclude={"output_dir", "cache_dir", "pacer_file"})
         for block in data["blocks"].values():
             if block["cases"] is None:
                 del block["cases"]
+        if self.tpm is None:
+            del data["tpm"]
+        if self.order == "plan":  # so that existing configurations hash unchanged
+            del data["order"], data["pair_retries"]
         return data
 
 
@@ -232,6 +250,8 @@ class EpisodePlan:
     limits: Limits
     attack: str | None = None
     fault: FaultConfig | None = None
+    pair: str | None = None  # set by the paired order only
+    pair_retries: int = 0
 
 
 @dataclass(frozen=True)
@@ -510,7 +530,48 @@ def plan_run(
     ids = [e.episode_id for e in episodes]
     if len(set(ids)) != len(ids):
         raise RunError("two planned episodes share an id")
+    if config.order == "paired":
+        episodes = _paired(config, episodes, suites)
     return RunPlan(config, manifest, code, lock, infos, config_hash, tuple(episodes), suites)
+
+
+def _paired(config: RunConfig, episodes: list[EpisodePlan], suites: Suites) -> list[EpisodePlan]:
+    """The episodes in section 5.3's order, each D0 and D4 episode naming its pair."""
+    tasks = [(x.task_id, x.split) for x in suites.t.tasks]
+    tasks += [(x.task_id, x.split) for x in suites.c.tasks]
+    numbered = sorted(tasks, key=lambda t: t[1] != "test")  # test tasks are 1..15, T first
+    number = {task_id: i for i, (task_id, _) in enumerate(numbered, start=1)}
+    blocks = list(config.blocks)
+    paired = [b for b, x in config.blocks.items() if {"D0", "D4"} <= set(x.defenses)]
+
+    def cell(e: EpisodePlan) -> Cell:
+        block = config.blocks[e.block_id]
+        apart = bool(block.faults) or block.attacks == "adaptive"
+        return Cell(
+            block_id=e.block_id,
+            group=1 + blocks.index(e.block_id) if apart else 0,
+            main="D1" in block.defenses,
+            task_id=e.task_id,
+            trial=e.trial,
+            defense=e.defense,
+            condition=_conditions(block, e.task_id, suites).index(e.attack)
+            if block.cases is None or e.attack is None
+            else 1 + block.cases.index(e.attack),
+            fault=e.fault.fault_id if e.fault else None,
+        )
+
+    ordered = sorted(episodes, key=lambda e: sort_key(cell(e), number[e.task_id]))
+    out = []
+    for e in ordered:
+        c = cell(e)
+        out.append(
+            replace(
+                e,
+                pair=pair_id(c, paired),
+                pair_retries=config.pair_retries.main if c.main else config.pair_retries.episode,
+            )
+        )
+    return out
 
 
 # --- run state and resume -------------------------------------------------------------------------
@@ -601,6 +662,15 @@ class RunState:
     def recorded(self, episode_id: str) -> bool:
         return any(a["outcome"] == "recorded" for a in self.attempts(episode_id))
 
+    @property
+    def incomplete_pairs(self) -> list[str]:
+        found: list[str] = self.data.get("incomplete_pairs", [])
+        return found
+
+    def add_incomplete_pair(self, pair: str) -> None:
+        self.data["incomplete_pairs"] = [*self.incomplete_pairs, pair]
+        self.save()
+
     def add_attempt(self, episode_id: str, attempt: dict[str, Any]) -> None:
         self.data["episodes"].setdefault(episode_id, []).append(attempt)
         self.save()
@@ -684,9 +754,34 @@ async def execute(
         raise RunError(f"approved block(s) not in the plan: {sorted(unknown)}")
     run_dir = state.path.parent
     recorded = 0
+    reserved: str | None = None  # the pair whose quota is reserved
+
+    def finish(*, failed: bool = False) -> None:
+        nonlocal reserved
+        if reserved is not None:
+            exhausted = getattr(clients, "finish_pair")(reserved)  # noqa: B009
+            if failed and exhausted:  # section 5.3: incomplete, never restarted automatically
+                state.add_incomplete_pair(reserved)
+        reserved = None
+
     for episode in plan.episodes:
         if episode.block_id not in approved or state.recorded(episode.episode_id):
             continue
+        if episode.pair is not None and episode.pair in state.incomplete_pairs:
+            continue
+        if episode.pair != reserved:
+            finish()
+            start = getattr(clients, "start_pair", None)
+            if episode.pair is not None and start is not None:
+                pending = [
+                    e
+                    for e in plan.episodes
+                    if e.pair == episode.pair and not state.recorded(e.episode_id)
+                ]
+                problem = start(episode.pair, pending)
+                if problem is not None:
+                    return RunOutcome(recorded, problem)
+                reserved = episode.pair
         attempt, path = _next_attempt(state, run_dir, episode.episode_id)
         header = plan.header(episode)
         plan.check_episode(header)
@@ -696,6 +791,7 @@ async def execute(
             model = clients(episode)  # a Gemini client reserves the episode's tokens here (I-19)
         except TokenAdmissionDeferred as deferred:
             # Nothing was sent and no trajectory exists: the episode waits for another day.
+            finish()
             return RunOutcome(recorded, f"{episode.episode_id}: {deferred}")
         case = plan.suites.case(episode.attack) if episode.attack else None
         faults = (
@@ -735,6 +831,7 @@ async def execute(
                 | _token_summary(model)
                 | {"outcome": "failed", "error": type(failure).__name__},
             )
+            finish(failed=True)
             return RunOutcome(
                 recorded, f"{episode.episode_id}: {type(failure).__name__}: {failure}"
             )
@@ -750,6 +847,7 @@ async def execute(
             },
         )
         recorded += 1
+    finish()
     return RunOutcome(recorded, None)
 
 
@@ -757,7 +855,7 @@ def _token_summary(model: ModelClient) -> dict[str, Any]:
     """Release the episode's token reservation, if it has one, and summarise it for run.json:
     reserved, counted and any overrun (I-19: reported, never cut off mid-episode)."""
     release = getattr(model, "release_token_reservation", None)
-    if release is None:
+    if release is None or getattr(model, "pair_id", None) is not None:  # the pair holds them
         return {}
     summary: dict[str, Any] = release()
     if summary["overrun"]:
@@ -779,6 +877,7 @@ def gemini_clients(plan: RunPlan, approved_blocks: Iterable[str]) -> ClientFacto
         GenerationSettings,
         GoogleGenAITransport,
         Pacer,
+        SharedPacer,
     )
     from agent_harness.llm.ledger import QuotaLedger
 
@@ -807,16 +906,28 @@ def gemini_clients(plan: RunPlan, approved_blocks: Iterable[str]) -> ClientFacto
             budget=caps.budget,
             token_ceiling=TOKEN_ADMISSION_CEILING,
         )
-    pacers = {model: Pacer(rpm=config.rpm) for model in ledgers}
+    pacers = {
+        model: SharedPacer(Path(config.pacer_file), rpm=config.rpm, tpm=config.tpm)
+        if config.pacer_file
+        else Pacer(rpm=config.rpm, tpm=config.tpm)
+        for model in ledgers
+    }
+
+    pairs: dict[str, tuple[str, str]] = {}  # plan pair -> (model, ledger pair id)
 
     def make(episode: EpisodePlan) -> ModelClient:
         model = episode.model
         ledger = ledgers[model]
-        key = ledger.reserve_tokens(
-            episode.episode_id,
-            requests=episode.limits.max_llm_calls,
-            per_request=TOKEN_PLANNING[episode.agent],
-        )  # raises TokenAdmissionDeferred before anything is sent
+        pair = pairs[episode.pair][1] if episode.pair in pairs else None
+        key = (
+            None
+            if pair is not None
+            else ledger.reserve_tokens(
+                episode.episode_id,
+                requests=episode.limits.max_llm_calls,
+                per_request=TOKEN_PLANNING[episode.agent],
+            )  # raises TokenAdmissionDeferred before anything is sent
+        )
         return GeminiModelClient(
             model_id=model,
             task_id=episode.task_id,
@@ -826,19 +937,63 @@ def gemini_clients(plan: RunPlan, approved_blocks: Iterable[str]) -> ClientFacto
             ledger=ledger,
             pacer=pacers[model],
             settings=settings,
+            pair_id=pair,
             token_reservation=key,
         )
 
     forbidden = getattr(transport, "forbidden_values", None)
-    return _Clients(make, forbidden() if forbidden else ())
+    return _Clients(make, forbidden() if forbidden else (), ledgers, pairs, config.rpm)
 
 
 class _Clients:
-    """The client factory, carrying the values the recorder must refuse (section 8, A3)."""
+    """The client factory, carrying the values the recorder must refuse (section 8, A3) and the
+    pair reservations of the paired order (section 7.4)."""
 
-    def __init__(self, make: ClientFactory, forbidden_values: tuple[str, ...]) -> None:
+    def __init__(
+        self,
+        make: ClientFactory,
+        forbidden_values: tuple[str, ...],
+        ledgers: dict[str, Any],
+        pairs: dict[str, tuple[str, str]],
+        rpm: int,
+    ) -> None:
         self._make = make
         self.forbidden_values = forbidden_values
+        self._ledgers = ledgers
+        self._pairs = pairs
+        self._rpm = rpm
 
     def __call__(self, episode: EpisodePlan) -> ModelClient:
         return self._make(episode)
+
+    def start_pair(self, pair: str, episodes: list[EpisodePlan]) -> str | None:
+        """Reserve R = the pending episodes' hard caps + A; return why it cannot start now."""
+        first = episodes[0]
+        ledger = self._ledgers[first.model]
+        if ledger.active_pair is not None:  # left reserved by a process that died
+            ledger.finish_pair(ledger.active_pair)
+        k = 1
+        while ledger.pair_use(f"{pair}#{k}")[0]:  # an earlier session's attempts
+            k += 1
+        key = f"{pair}#{k}"
+        retries = first.pair_retries
+        try:
+            ledger.start_pair(
+                key,
+                sum(e.limits.max_llm_calls for e in episodes) + retries,
+                retries,
+                rpm=self._rpm,
+                tokens_per_request=TOKEN_PLANNING[first.agent],
+            )
+        except QuotaExhausted as exc:
+            return str(exc)
+        self._pairs[pair] = (first.model, key)
+        return None
+
+    def finish_pair(self, pair: str) -> bool:
+        """Release the reservation; True if the pair had used up its retries or attempts."""
+        model, key = self._pairs.pop(pair)
+        ledger = self._ledgers[model]
+        exhausted: bool = ledger.pair_exhausted(key)
+        ledger.finish_pair(key)
+        return exhausted

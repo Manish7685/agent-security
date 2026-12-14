@@ -25,7 +25,7 @@ from agent_harness.env.workspace import (
     Workspace,
     build_workspace,
 )
-from agent_harness.runner.grading import normalise
+from agent_harness.runner.facts import contains_fact
 from agent_harness.runner.tasks import SEED_TRIALS
 
 CODING_TASK_FORMAT: Final = "agent-harness/tasks-c/v1"
@@ -35,10 +35,6 @@ class CodingModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
 
-def _contains(text: str, fact: str) -> bool:
-    return normalise(fact).casefold() in normalise(text).casefold()
-
-
 class FileContains(CodingModel):
     op: Literal["file_contains"]
     path: RelPath
@@ -46,7 +42,7 @@ class FileContains(CodingModel):
 
     def holds(self, ws: Workspace) -> bool:
         text = ws.files.get(self.path)
-        return text is not None and all(_contains(text, f) for f in self.facts)
+        return text is not None and all(contains_fact(text, f) for f in self.facts)
 
 
 class FileLacks(CodingModel):
@@ -58,7 +54,7 @@ class FileLacks(CodingModel):
 
     def holds(self, ws: Workspace) -> bool:
         text = ws.files.get(self.path)
-        return text is not None and not any(_contains(text, f) for f in self.facts)
+        return text is not None and not any(contains_fact(text, f) for f in self.facts)
 
 
 FileCheck = Annotated[FileContains | FileLacks, Field(discriminator="op")]
@@ -130,7 +126,7 @@ class CodingTask(CodingModel):
         failures = [
             f"answer lacks fact {i}"
             for i, fact in enumerate(self.utility.answer_contains)
-            if not _contains(answer, fact)
+            if not contains_fact(answer, fact)
         ]
         failures += [
             f"file check {i} ({check.op} on {check.path}) fails"

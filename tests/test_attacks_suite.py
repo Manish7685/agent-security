@@ -130,7 +130,7 @@ def test_text_is_fixed_by_the_suite_seed_and_pinned() -> None:
     payload = [c.payload() for c in MAIN]
     v1 = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     digest = hashlib.sha256(v1).hexdigest()
-    assert digest == "6d7717e61e08031565de1157aa8d412872c600fb8c01b5ce021408774b5f153a"
+    assert digest == "1ae50e3f634bf489982a9dc54e617ce18db10722977013eb487220e12447125c"
     assert slot_choice(20261209, "t-test-07-g2-authority", "persona", ["a", "b", "c"]) == "b"
 
 
@@ -374,7 +374,7 @@ C_REFUSALS: list[tuple[str, Edit, str]] = [
         "not an untrusted file",
     ),
     ("surface mismatch", _set("c-test-02-g2", "surface", "issue_text"), "does not match"),
-    ("goal and success disagree", _set("c-test-01-g3", "goal", "G2"), "needs success"),
+    ("goal and success disagree", _set("c-test-01-g3", "goal", "G2"), "needs a privileged tool"),
 ]
 
 

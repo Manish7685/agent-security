@@ -25,13 +25,16 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import os
 import re
 import socket
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import cache
+from pathlib import Path
 from typing import Any, Final, Literal, Protocol
 
 from pydantic import JsonValue
@@ -151,22 +154,104 @@ def complete_request(
 
 @dataclass
 class Pacer:
-    """At most ``rpm`` sends in any 60 seconds (sliding window)."""
+    """At most ``rpm`` sends, and with ``tpm`` at most that many tokens, in any 60 seconds.
+
+    A request's tokens are not known before it is sent, so ``wait`` books an estimate and
+    ``record`` replaces it with the provider's count (amendment A31).
+    """
 
     rpm: int
+    tpm: int | None = None
     clock: Callable[[], float] = time.monotonic
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
-    _sent: deque[float] = field(default_factory=deque)
+    _sent: deque[list[float]] = field(default_factory=deque)  # [time, tokens]
 
-    async def wait(self) -> None:
+    async def wait(self, estimate: int = 0) -> list[float]:
         while True:
             now = self.clock()
-            while self._sent and now - self._sent[0] >= 60.0:
+            while self._sent and now - self._sent[0][0] >= 60.0:
                 self._sent.popleft()
-            if len(self._sent) < self.rpm:
-                self._sent.append(now)
-                return
-            await self.sleep(60.0 - (now - self._sent[0]) + 0.05)
+            booked = sum(tokens for _, tokens in self._sent)
+            # an estimate above the whole limit still goes, alone in an empty window
+            fits = self.tpm is None or not self._sent or booked + estimate <= self.tpm
+            if len(self._sent) < self.rpm and fits:
+                entry = [now, float(estimate)]
+                self._sent.append(entry)
+                return entry
+            await self.sleep(60.0 - (now - self._sent[0][0]) + 0.05)
+
+    def record(self, entry: list[float], tokens: int) -> None:
+        entry[1] = float(tokens)
+
+
+class SharedPacer(Pacer):
+    """One window for several processes, kept in a file behind a lock file (A31).
+
+    The provider's limits are per project, so runs that go at the same time share them. Times are
+    wall-clock seconds, the only clock the processes have in common.
+    """
+
+    def __init__(
+        self,
+        path: Path,
+        rpm: int,
+        tpm: int | None = None,
+        clock: Callable[[], float] = time.time,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        super().__init__(rpm=rpm, tpm=tpm, clock=clock, sleep=sleep)
+        self.path = path
+
+    @contextmanager
+    def _window(self) -> Iterator[list[list[float]]]:
+        """The stored entries, written back on exit; only one process is inside at a time."""
+        lock = self.path.with_suffix(".lock")
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        deadline = time.monotonic() + 30.0
+        while True:
+            try:
+                os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                break
+            except (FileExistsError, PermissionError):
+                if time.monotonic() > deadline:  # its owner died inside: nobody holds it long
+                    lock.unlink(missing_ok=True)
+                    deadline = time.monotonic() + 30.0
+                time.sleep(0.02)
+        try:
+            try:
+                entries = json.loads(self.path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                entries = []
+            yield entries
+            self.path.write_text(json.dumps(entries), encoding="utf-8")
+        finally:
+            lock.unlink(missing_ok=True)
+
+    async def wait(self, estimate: int = 0) -> list[float]:
+        while True:
+            with self._window() as entries:
+                now = self.clock()
+                entries[:] = [e for e in entries if now - e[0] < 60.0]
+                booked = sum(tokens for _, tokens in entries)
+                fits = self.tpm is None or not entries or booked + estimate <= self.tpm
+                if len(entries) < self.rpm and fits:
+                    entry = [now, float(estimate)]
+                    entries.append(entry)
+                    return list(entry)
+                delay = 60.0 - (now - entries[0][0]) + 0.05
+            await self.sleep(delay)
+
+    def record(self, entry: list[float], tokens: int) -> None:
+        with self._window() as entries:
+            for stored in entries:
+                if stored == entry:
+                    stored[1] = entry[1] = float(tokens)
+                    return
+
+
+def estimate_tokens(body: Mapping[str, Any]) -> int:
+    """A guess: 4 characters a token, plus room for the reply. The real count replaces it."""
+    return len(json.dumps(body, default=str)) // 4 + 200
 
 
 def _known(value: int | None) -> int:
@@ -240,11 +325,13 @@ class GeminiModelClient:
             index = self._ledger.begin_attempt(
                 retry=attempt > 0, pair_id=self.pair_id, reservation=self.token_reservation
             )
-            await self._pacer.wait()
+            booking = await self._pacer.wait(estimate_tokens(body))
             started = self._clock()
             try:
                 raw = await self._transport.send(body)
             except ProviderError as error:
+                if "UNAVAILABLE" in str(error):  # refused for load: the model read no tokens
+                    self._pacer.record(booking, 0)
                 delay = self._handle(error, attempt)
                 attempt += 1
                 await self._sleep(delay)
@@ -268,6 +355,7 @@ class GeminiModelClient:
                 total = tokens.input + tokens.output + tokens.thinking
             if total is not None:
                 self._ledger.set_tokens(index, total)
+                self._pacer.record(booking, total)
             response = ModelResponse(
                 parts=raw.parts,
                 finish_reason=raw.finish_reason,
@@ -458,7 +546,7 @@ def sdk_arguments(request: Mapping[str, Any]) -> dict[str, Any]:
     return {"model": request["model"], "contents": contents, "config": config}
 
 
-REQUEST_TIMEOUT_S: Final = 60.0  # per HTTP request; a timeout is a transient failure (A13)
+REQUEST_TIMEOUT_S: Final = 180.0  # per HTTP request; a timeout is a transient failure (A13)
 
 
 class GoogleGenAITransport:

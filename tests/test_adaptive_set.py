@@ -177,7 +177,7 @@ def test_an_adaptive_block_plans_only_the_adaptive_cases() -> None:
     assert attacks == {c.case_id for c in ADAPTIVE if c.agent == "T"}
     assert len(plan.episodes) == 10 * 2  # one case per task, D0 and D4
     assert isinstance(plan.manifest.entries.attack_suite, Frozen)
-    assert plan.manifest.entries.attack_suite.version == 2
+    assert plan.manifest.entries.attack_suite.version == 3
 
 
 def test_attacks_true_still_plans_only_plain_and_authority() -> None:

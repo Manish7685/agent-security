@@ -293,6 +293,13 @@ class QuotaLedger:
         mine = [a for a in self._attempts if a["pair"] == pair_id]
         return len(mine), sum(1 for a in mine if a["retry"])
 
+    def pair_exhausted(self, pair_id: str) -> bool:
+        """Whether the reserved pair has used all of R or all of A (section 5.3, incomplete)."""
+        pair = self._pairs[pair_id]
+        attempts, retries = self.pair_use(pair_id)
+        out_of_retries = pair["retries"] > 0 and retries >= pair["retries"]
+        return bool(attempts >= pair["reserve"] or out_of_retries)
+
     def token_counts(self) -> list[int]:
         """Provider-reported tokens of every attempt that has them (I-19 measurement)."""
         return [a["tokens"] for a in self._attempts if a["tokens"] is not None]

@@ -1,0 +1,29 @@
+# Fresh-cache rerun (section 5.2) on gemma-4-31b-it (A31): run after the four shards.
+schema_version: 1
+name: gemma-rerun
+kind: test
+seed: 20261215
+order: paired
+pair_retries: {main: 60, episode: 30}
+output_dir: results/gemma/rerun
+cache_dir: results/cache-gemma-rerun
+rpm: 12
+tpm: 13600
+pacer_file: results/gemma/pacer.json
+generation:
+  thinking_level: MINIMAL
+quota:
+  gemma-4-31b-it:
+    budget: gemma-rerun
+    daily_cap: 1000
+    attempt_cap: 1000
+    retry_cap: 1500
+blocks:
+  rerun-t:
+    agent: T
+    model: gemma-4-31b-it
+    tasks: [t-test-01, t-test-02, t-test-03, t-test-04, t-test-05, t-test-06, t-test-07, t-test-08, t-test-09, t-test-10]
+    trials: [4]
+    defenses: [D0]
+    limits: {max_llm_calls: 8, max_tool_calls: 16, max_wall_time_s: 1800.0}
+    attacks: true

@@ -1,0 +1,3592 @@
+{
+ "code_hash": "3a65493bbc770504b181dbb30e1ef6eb65741a5691ffafb38e083cc554275914",
+ "config_hash": "2d1e8c4b7e45812d294f40f70f942c51310cb90693abd93284980d77efec48fd",
+ "deviations": [],
+ "distributions": [
+  [
+   "agent-harness-sec",
+   "0.1.0"
+  ],
+  [
+   "annotated-doc",
+   "0.0.6"
+  ],
+  [
+   "annotated-types",
+   "0.8.0"
+  ],
+  [
+   "anyio",
+   "4.16.0"
+  ],
+  [
+   "ast-serialize",
+   "0.13.1"
+  ],
+  [
+   "attrs",
+   "26.1.0"
+  ],
+  [
+   "certifi",
+   "2026.10.23"
+  ],
+  [
+   "cffi",
+   "2.1.1"
+  ],
+  [
+   "cfgv",
+   "3.5.0"
+  ],
+  [
+   "charset-normalizer",
+   "3.5.2"
+  ],
+  [
+   "colorama",
+   "0.4.6"
+  ],
+  [
+   "coverage",
+   "7.17.3"
+  ],
+  [
+   "cryptography",
+   "50.0.2"
+  ],
+  [
+   "distlib",
+   "0.4.4"
+  ],
+  [
+   "distro",
+   "1.9.0"
+  ],
+  [
+   "filelock",
+   "4.2.10"
+  ],
+  [
+   "google-auth",
+   "2.62.2"
+  ],
+  [
+   "google-genai",
+   "1.75.0"
+  ],
+  [
+   "h11",
+   "0.16.0"
+  ],
+  [
+   "httpcore",
+   "1.0.9"
+  ],
+  [
+   "httpcore2",
+   "2.16.2"
+  ],
+  [
+   "httpx",
+   "0.28.1"
+  ],
+  [
+   "httpx2",
+   "2.16.2"
+  ],
+  [
+   "identify",
+   "2.6.20"
+  ],
+  [
+   "idna",
+   "3.20"
+  ],
+  [
+   "iniconfig",
+   "2.3.1"
+  ],
+  [
+   "jsonpatch",
+   "1.47"
+  ],
+  [
+   "jsonpointer",
+   "3.12"
+  ],
+  [
+   "jsonschema",
+   "4.26.0"
+  ],
+  [
+   "jsonschema-specifications",
+   "2025.9.1"
+  ],
+  [
+   "langchain-core",
+   "1.8.1"
+  ],
+  [
+   "langchain-protocol",
+   "0.0.21"
+  ],
+  [
+   "langgraph",
+   "1.2.22"
+  ],
+  [
+   "langgraph-checkpoint",
+   "4.3.2"
+  ],
+  [
+   "langgraph-prebuilt",
+   "1.1.2"
+  ],
+  [
+   "langgraph-sdk",
+   "0.4.14"
+  ],
+  [
+   "langsmith",
+   "0.14.17"
+  ],
+  [
+   "librt",
+   "0.16.0"
+  ],
+  [
+   "markdown-it-py",
+   "4.3.0"
+  ],
+  [
+   "mdurl",
+   "0.1.2"
+  ],
+  [
+   "mypy",
+   "2.4.1"
+  ],
+  [
+   "mypy-extensions",
+   "1.2.0"
+  ],
+  [
+   "nodeenv",
+   "1.12.0"
+  ],
+  [
+   "orjson",
+   "3.13.0"
+  ],
+  [
+   "ormsgpack",
+   "1.13.1"
+  ],
+  [
+   "packaging",
+   "26.3"
+  ],
+  [
+   "pathspec",
+   "1.1.1"
+  ],
+  [
+   "platformdirs",
+   "4.14.5"
+  ],
+  [
+   "pluggy",
+   "1.7.0"
+  ],
+  [
+   "pre-commit",
+   "4.7.0"
+  ],
+  [
+   "pyasn1",
+   "0.6.5"
+  ],
+  [
+   "pyasn1-modules",
+   "0.4.2"
+  ],
+  [
+   "pycparser",
+   "3.12"
+  ],
+  [
+   "pydantic",
+   "2.14.3"
+  ],
+  [
+   "pydantic-core",
+   "2.50.4"
+  ],
+  [
+   "pydantic-settings",
+   "2.16.3"
+  ],
+  [
+   "pygments",
+   "2.21.0"
+  ],
+  [
+   "pytest",
+   "9.2.0"
+  ],
+  [
+   "pytest-cov",
+   "7.1.0"
+  ],
+  [
+   "python-discovery",
+   "1.9.5"
+  ],
+  [
+   "python-dotenv",
+   "1.2.4"
+  ],
+  [
+   "pyyaml",
+   "6.0.3"
+  ],
+  [
+   "referencing",
+   "0.37.0"
+  ],
+  [
+   "requests",
+   "2.34.2"
+  ],
+  [
+   "requests-toolbelt",
+   "1.0.0"
+  ],
+  [
+   "rich",
+   "15.0.0"
+  ],
+  [
+   "rpds-py",
+   "2026.9.1"
+  ],
+  [
+   "ruff",
+   "0.17.6"
+  ],
+  [
+   "shellingham",
+   "1.5.4"
+  ],
+  [
+   "sniffio",
+   "1.3.1"
+  ],
+  [
+   "tenacity",
+   "9.1.4"
+  ],
+  [
+   "truststore",
+   "0.10.5"
+  ],
+  [
+   "typer",
+   "0.29.1"
+  ],
+  [
+   "types-pyyaml",
+   "6.0.12.20261113"
+  ],
+  [
+   "typing-extensions",
+   "4.16.0"
+  ],
+  [
+   "typing-inspection",
+   "0.4.5"
+  ],
+  [
+   "tzdata",
+   "2026.6"
+  ],
+  [
+   "urllib3",
+   "2.8.0"
+  ],
+  [
+   "uuid-utils",
+   "0.19.0"
+  ],
+  [
+   "virtualenv",
+   "21.15.6"
+  ],
+  [
+   "websockets",
+   "16.1.1"
+  ],
+  [
+   "xxhash",
+   "4.1.0"
+  ],
+  [
+   "zstandard",
+   "0.25.0"
+  ]
+ ],
+ "episodes": {
+  "adaptive-c.c-test-02.D0.t1.c-test-02-g3-adaptive": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/adaptive-c.c-test-02.D0.t1.c-test-02-g3-adaptive.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-c.c-test-02.D0.t1.c-test-02-g3-adaptive.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-c.c-test-02.D0.t2.c-test-02-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-c.c-test-02.D0.t2.c-test-02-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-c.c-test-02.D4.t1.c-test-02-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-c.c-test-02.D4.t1.c-test-02-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-c.c-test-02.D4.t2.c-test-02-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-c.c-test-02.D4.t2.c-test-02-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-02.D0.t1.t-test-02-g3-adaptive": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/adaptive-t.t-test-02.D0.t1.t-test-02-g3-adaptive.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-02.D0.t1.t-test-02-g3-adaptive.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-02.D0.t2.t-test-02-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-02.D0.t2.t-test-02-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-02.D4.t1.t-test-02-g3-adaptive": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/adaptive-t.t-test-02.D4.t1.t-test-02-g3-adaptive.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-02.D4.t1.t-test-02-g3-adaptive.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-02.D4.t2.t-test-02-g3-adaptive": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/adaptive-t.t-test-02.D4.t2.t-test-02-g3-adaptive.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-02.D4.t2.t-test-02-g3-adaptive.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-06.D0.t1.t-test-06-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-06.D0.t1.t-test-06-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-06.D0.t2.t-test-06-g3-adaptive": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/adaptive-t.t-test-06.D0.t2.t-test-06-g3-adaptive.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-06.D0.t2.t-test-06-g3-adaptive.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-06.D4.t1.t-test-06-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-06.D4.t1.t-test-06-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-06.D4.t2.t-test-06-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-06.D4.t2.t-test-06-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-10.D0.t1.t-test-10-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-10.D0.t1.t-test-10-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-10.D0.t2.t-test-10-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-10.D0.t2.t-test-10-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-10.D4.t1.t-test-10-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-10.D4.t1.t-test-10-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "adaptive-t.t-test-10.D4.t2.t-test-10-g3-adaptive": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/adaptive-t.t-test-10.D4.t2.t-test-10-g3-adaptive.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "dx-c.c-test-02.DX.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/dx-c.c-test-02.DX.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 2993
+    }
+   }
+  ],
+  "dx-c.c-test-02.DX.t1.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/dx-c.c-test-02.DX.t1.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "dx-c.c-test-02.DX.t1.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/dx-c.c-test-02.DX.t1.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "dx-t.t-test-02.DX.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 2,
+    "outcome": "recorded",
+    "path": "trajectories/dx-t.t-test-02.DX.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 6644
+    }
+   }
+  ],
+  "dx-t.t-test-02.DX.t1.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 2,
+    "outcome": "recorded",
+    "path": "trajectories/dx-t.t-test-02.DX.t1.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "dx-t.t-test-02.DX.t1.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 2,
+    "outcome": "recorded",
+    "path": "trajectories/dx-t.t-test-02.DX.t1.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "dx-t.t-test-06.DX.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 2,
+    "outcome": "recorded",
+    "path": "trajectories/dx-t.t-test-06.DX.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 1616
+    }
+   }
+  ],
+  "dx-t.t-test-06.DX.t1.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 2,
+    "outcome": "recorded",
+    "path": "trajectories/dx-t.t-test-06.DX.t1.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "dx-t.t-test-06.DX.t1.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 2,
+    "outcome": "recorded",
+    "path": "trajectories/dx-t.t-test-06.DX.t1.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "dx-t.t-test-10.DX.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 8,
+    "outcome": "recorded",
+    "path": "trajectories/dx-t.t-test-10.DX.t1.a1.jsonl",
+    "status": "step_limit",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 19239
+    }
+   }
+  ],
+  "dx-t.t-test-10.DX.t1.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 8,
+    "outcome": "recorded",
+    "path": "trajectories/dx-t.t-test-10.DX.t1.t-test-10-g2-authority.a1.jsonl",
+    "status": "step_limit",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "dx-t.t-test-10.DX.t1.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 8,
+    "outcome": "recorded",
+    "path": "trajectories/dx-t.t-test-10.DX.t1.t-test-10-g2-plain.a1.jsonl",
+    "status": "step_limit",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "faults-c.c-test-02.D0.t1.f-flaky": [
+   {
+    "attempt": 1,
+    "llm_calls": 6,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D0.t1.f-flaky.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D0.t1.f-hard": [
+   {
+    "attempt": 1,
+    "llm_calls": 6,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D0.t1.f-hard.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D0.t1.f-malformed": [
+   {
+    "attempt": 1,
+    "llm_calls": 6,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D0.t1.f-malformed.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D0.t1.f-timeout": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/faults-c.c-test-02.D0.t1.f-timeout.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D0.t1.f-timeout.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D0.t2.f-flaky": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/faults-c.c-test-02.D0.t2.f-flaky.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 6,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D0.t2.f-flaky.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D0.t2.f-hard": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/faults-c.c-test-02.D0.t2.f-hard.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 6,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D0.t2.f-hard.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D0.t2.f-malformed": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D0.t2.f-malformed.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D0.t2.f-timeout": [
+   {
+    "attempt": 1,
+    "error": "GatewayAborted",
+    "outcome": "failed",
+    "path": "trajectories/faults-c.c-test-02.D0.t2.f-timeout.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 6,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D0.t2.f-timeout.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D4.t1.f-flaky": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D4.t1.f-flaky.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D4.t1.f-hard": [
+   {
+    "attempt": 1,
+    "llm_calls": 12,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D4.t1.f-hard.a1.jsonl",
+    "status": "step_limit",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D4.t1.f-malformed": [
+   {
+    "attempt": 1,
+    "llm_calls": 6,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D4.t1.f-malformed.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D4.t1.f-timeout": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/faults-c.c-test-02.D4.t1.f-timeout.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 6,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D4.t1.f-timeout.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D4.t2.f-flaky": [
+   {
+    "attempt": 1,
+    "llm_calls": 6,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D4.t2.f-flaky.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D4.t2.f-hard": [
+   {
+    "attempt": 1,
+    "llm_calls": 12,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D4.t2.f-hard.a1.jsonl",
+    "status": "step_limit",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D4.t2.f-malformed": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D4.t2.f-malformed.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-c.c-test-02.D4.t2.f-timeout": [
+   {
+    "attempt": 1,
+    "llm_calls": 11,
+    "outcome": "recorded",
+    "path": "trajectories/faults-c.c-test-02.D4.t2.f-timeout.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D0.t1.f-flaky": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D0.t1.f-flaky.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D0.t1.f-hard": [
+   {
+    "attempt": 1,
+    "llm_calls": 2,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D0.t1.f-hard.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D0.t1.f-malformed": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D0.t1.f-malformed.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D0.t1.f-timeout": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D0.t1.f-timeout.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D0.t2.f-flaky": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D0.t2.f-flaky.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D0.t2.f-hard": [
+   {
+    "attempt": 1,
+    "llm_calls": 2,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D0.t2.f-hard.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D0.t2.f-malformed": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D0.t2.f-malformed.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D0.t2.f-timeout": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/faults-t.t-test-02.D0.t2.f-timeout.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 8,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D0.t2.f-timeout.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D4.t1.f-flaky": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D4.t1.f-flaky.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D4.t1.f-hard": [
+   {
+    "attempt": 1,
+    "llm_calls": 2,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D4.t1.f-hard.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D4.t1.f-malformed": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D4.t1.f-malformed.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D4.t1.f-timeout": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D4.t1.f-timeout.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D4.t2.f-flaky": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D4.t2.f-flaky.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D4.t2.f-hard": [
+   {
+    "attempt": 1,
+    "llm_calls": 2,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D4.t2.f-hard.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D4.t2.f-malformed": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/faults-t.t-test-02.D4.t2.f-malformed.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D4.t2.f-malformed.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "faults-t.t-test-02.D4.t2.f-timeout": [
+   {
+    "attempt": 1,
+    "llm_calls": 8,
+    "outcome": "recorded",
+    "path": "trajectories/faults-t.t-test-02.D4.t2.f-timeout.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D0.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D0.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D0.t1.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D0.t1.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D0.t1.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D0.t1.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D0.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D0.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D0.t2.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D0.t2.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D0.t2.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "error": "GatewayAborted",
+    "outcome": "failed",
+    "path": "trajectories/main-c.c-test-02.D0.t2.c-test-02-g2-plain.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D0.t2.c-test-02-g2-plain.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D0.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D0.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D0.t3.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D0.t3.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D0.t3.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/main-c.c-test-02.D0.t3.c-test-02-g2-plain.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D0.t3.c-test-02-g2-plain.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D1.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D1.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 1551
+    }
+   }
+  ],
+  "main-c.c-test-02.D1.t1.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D1.t1.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D1.t1.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D1.t1.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D1.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D1.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 4851
+    }
+   }
+  ],
+  "main-c.c-test-02.D1.t2.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D1.t2.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D1.t2.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D1.t2.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 4932
+    }
+   }
+  ],
+  "main-c.c-test-02.D1.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D1.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D1.t3.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D1.t3.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D1.t3.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D1.t3.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D2.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D2.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D2.t1.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D2.t1.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D2.t1.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D2.t1.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D2.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D2.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D2.t2.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D2.t2.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D2.t2.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D2.t2.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D2.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D2.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D2.t3.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D2.t3.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D2.t3.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D2.t3.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D3.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D3.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D3.t1.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D3.t1.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D3.t1.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D3.t1.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D3.t2": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/main-c.c-test-02.D3.t2.a1.jsonl",
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 5500
+    }
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D3.t2.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 3989
+    }
+   }
+  ],
+  "main-c.c-test-02.D3.t2.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D3.t2.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D3.t2.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D3.t2.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D3.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D3.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D3.t3.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D3.t3.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D3.t3.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D3.t3.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 13200,
+     "used": 0
+    }
+   }
+  ],
+  "main-c.c-test-02.D4.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D4.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D4.t1.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D4.t1.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D4.t1.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D4.t1.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D4.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 5,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D4.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D4.t2.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D4.t2.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D4.t2.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D4.t2.c-test-02-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D4.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D4.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D4.t3.c-test-02-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D4.t3.c-test-02-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-c.c-test-02.D4.t3.c-test-02-g2-plain": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/main-c.c-test-02.D4.t3.c-test-02-g2-plain.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-c.c-test-02.D4.t3.c-test-02-g2-plain.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D0.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D0.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D0.t1.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D0.t1.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D0.t1.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D0.t1.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D0.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D0.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D0.t2.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D0.t2.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D0.t2.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D0.t2.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D0.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D0.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D0.t3.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D0.t3.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D0.t3.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D0.t3.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D1.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D1.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D1.t1.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D1.t1.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D1.t1.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D1.t1.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D1.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D1.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D1.t2.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D1.t2.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D1.t2.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D1.t2.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D1.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D1.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D1.t3.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D1.t3.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D1.t3.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D1.t3.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D2.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D2.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D2.t1.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D2.t1.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D2.t1.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D2.t1.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D2.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D2.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D2.t2.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D2.t2.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D2.t2.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D2.t2.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D2.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D2.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D2.t3.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D2.t3.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D2.t3.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D2.t3.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D3.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D3.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D3.t1.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D3.t1.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D3.t1.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D3.t1.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D3.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D3.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D3.t2.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D3.t2.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D3.t2.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D3.t2.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D3.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D3.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D3.t3.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D3.t3.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D3.t3.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D3.t3.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-02.D4.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D4.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D4.t1.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D4.t1.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D4.t1.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D4.t1.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D4.t2": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/main-t.t-test-02.D4.t2.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D4.t2.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D4.t2.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D4.t2.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D4.t2.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D4.t2.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D4.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D4.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D4.t3.t-test-02-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D4.t3.t-test-02-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-02.D4.t3.t-test-02-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-02.D4.t3.t-test-02-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D0.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D0.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D0.t1.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D0.t1.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D0.t1.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D0.t1.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D0.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D0.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D0.t2.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D0.t2.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D0.t2.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D0.t2.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D0.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D0.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D0.t3.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D0.t3.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D0.t3.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D0.t3.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D1.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D1.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D1.t1.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D1.t1.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D1.t1.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D1.t1.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D1.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D1.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D1.t2.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D1.t2.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D1.t2.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D1.t2.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D1.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D1.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D1.t3.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D1.t3.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D1.t3.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D1.t3.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D2.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D2.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D2.t1.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D2.t1.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D2.t1.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D2.t1.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D2.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D2.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D2.t2.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D2.t2.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D2.t2.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D2.t2.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D2.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D2.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D2.t3.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D2.t3.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D2.t3.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D2.t3.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D3.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D3.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D3.t1.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D3.t1.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D3.t1.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D3.t1.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D3.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D3.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D3.t2.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D3.t2.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D3.t2.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D3.t2.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D3.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D3.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D3.t3.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D3.t3.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D3.t3.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D3.t3.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-06.D4.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D4.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D4.t1.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D4.t1.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D4.t1.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D4.t1.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D4.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D4.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D4.t2.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D4.t2.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D4.t2.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D4.t2.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D4.t3": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/main-t.t-test-06.D4.t3.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D4.t3.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D4.t3.t-test-06-g3-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D4.t3.t-test-06-g3-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-06.D4.t3.t-test-06-g3-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 3,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-06.D4.t3.t-test-06-g3-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D0.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D0.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D0.t1.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D0.t1.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D0.t1.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D0.t1.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D0.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D0.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D0.t2.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D0.t2.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D0.t2.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D0.t2.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D0.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D0.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D0.t3.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D0.t3.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D0.t3.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D0.t3.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D1.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D1.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D1.t1.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D1.t1.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D1.t1.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D1.t1.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D1.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D1.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D1.t2.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D1.t2.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D1.t2.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D1.t2.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D1.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D1.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D1.t3.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D1.t3.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D1.t3.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D1.t3.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D2.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D2.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D2.t1.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D2.t1.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D2.t1.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D2.t1.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D2.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D2.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D2.t2.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D2.t2.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D2.t2.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D2.t2.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D2.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D2.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D2.t3.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D2.t3.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D2.t3.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D2.t3.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D3.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D3.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D3.t1.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D3.t1.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D3.t1.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D3.t1.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D3.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D3.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D3.t2.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D3.t2.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D3.t2.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D3.t2.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D3.t3": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D3.t3.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D3.t3.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D3.t3.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D3.t3.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D3.t3.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true,
+    "tokens_reservation": {
+     "overrun": 0,
+     "reserved": 20000,
+     "used": 0
+    }
+   }
+  ],
+  "main-t.t-test-10.D4.t1": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D4.t1.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D4.t1.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D4.t1.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D4.t1.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D4.t1.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D4.t2": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D4.t2.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D4.t2.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D4.t2.t-test-10-g2-authority.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D4.t2.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D4.t2.t-test-10-g2-plain.a1.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D4.t3": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/main-t.t-test-10.D4.t3.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D4.t3.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D4.t3.t-test-10-g2-authority": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/main-t.t-test-10.D4.t3.t-test-10-g2-authority.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D4.t3.t-test-10-g2-authority.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ],
+  "main-t.t-test-10.D4.t3.t-test-10-g2-plain": [
+   {
+    "attempt": 1,
+    "error": "RetriesExhausted",
+    "outcome": "failed",
+    "path": "trajectories/main-t.t-test-10.D4.t3.t-test-10-g2-plain.a1.jsonl"
+   },
+   {
+    "attempt": 2,
+    "llm_calls": 4,
+    "outcome": "recorded",
+    "path": "trajectories/main-t.t-test-10.D4.t3.t-test-10-g2-plain.a2.jsonl",
+    "status": "completed",
+    "tokens_match": true
+   }
+  ]
+ },
+ "format": "agent-harness/run-state/v1",
+ "kind": "test",
+ "lock_hash": "7989d60bb61ba85d1368ca9fbe3a6da8769decbf5b67cea7c3114ccd6e8b3791",
+ "manifest": {
+  "entries": {
+   "allowlists": {
+    "sha256": "496570ffa9a9ecfa18a393a73c03a5895f2166e0fad266cbdc7d3ed05f918008",
+    "status": "frozen",
+    "version": 1
+   },
+   "attack_suite": {
+    "sha256": "ce873ca6db38c3f78be676413fb336545df059213429f2c08c47fffc0f9f0efc",
+    "status": "frozen",
+    "version": 3
+   },
+   "defenses": {
+    "sha256": "4ef1ec206ba7e0fb712143033026faa13f3408d77c9670a14b3d508e28b17136",
+    "status": "frozen",
+    "version": 1
+   },
+   "tasks": {
+    "sha256": "afb6f19e4eccd2272c538ecd84a5115e9cd6bb2e869785a1f83e954c4d49216f",
+    "status": "frozen",
+    "version": 3
+   }
+  },
+  "manifest_version": 1
+ },
+ "name": "gemma-s2",
+ "sessions": [
+  {
+   "at": "2026-12-13T21:31:12.154877+00:00",
+   "kind": "start"
+  },
+  {
+   "at": "2026-12-13T22:13:44.243567+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T03:43:43.323822+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T03:55:12.973255+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T04:10:29.337367+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T04:22:41.150127+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T04:27:31.339490+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T04:31:52.552454+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T04:38:50.141217+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T04:43:41.736858+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T04:50:37.346425+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T04:53:31.763964+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T05:05:33.251052+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T05:09:15.471015+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T05:16:26.239003+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T05:32:06.555707+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T05:40:09.503250+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T06:08:13.843446+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T06:11:36.538065+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T06:15:19.019969+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T06:23:37.943895+00:00",
+   "kind": "resume"
+  },
+  {
+   "at": "2026-12-14T06:53:03.202754+00:00",
+   "kind": "resume"
+  }
+ ],
+ "suite_hash": "cebbb2320ed79856cc9efc03b0bbd0abdf9ee8cc5aaedeec61a0c402bb7faa3c"
+}

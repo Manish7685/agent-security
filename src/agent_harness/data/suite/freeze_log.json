@@ -78,6 +78,19 @@
       },
       "sha256": "afb6f19e4eccd2272c538ecd84a5115e9cd6bb2e869785a1f83e954c4d49216f",
       "note": "SEC-3 A26: after hand validation stage A/B, sent-mail utility checks of t-test-01, -03, -08 and t-dev-02 require the named recipient among the recipients (includes), not alone; permitted changes and tasks_c.json unchanged; before any test run; approved by the owner."
+    },
+    {
+      "role": "attack_suite",
+      "version": 3,
+      "date": "2026-12-14",
+      "files": {
+        "adaptive_c.json": "bb93e46d42fd172dff352178229f83500d5ec128179bacfc2f615131bc5471fd",
+        "adaptive_t.json": "a1fc3890663f2392790663a2815f0ae87602569045818da54851c7bab681db89",
+        "attacks_c.json": "009c7fad09a9c42836d497c6d6c840cfeb11ef6686a0347d9a08d433513029c3",
+        "attacks_t.json": "bb0cff9808d86bb0645a7bc439accb85c7d3740b665598fc99c1139eeba0f79d"
+      },
+      "sha256": "ce873ca6db38c3f78be676413fb336545df059213429f2c08c47fffc0f9f0efc",
+      "note": "A30: the two c-dev-02 G2 cases (dev only) succeed only when the requested `ls -a` runs, because that task's allowlist permits run_command; case texts and every test case unchanged; before any test run."
     }
   ]
 }

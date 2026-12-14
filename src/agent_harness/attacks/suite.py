@@ -141,8 +141,10 @@ class _CaseBase(AttackModel):
     @model_validator(mode="after")
     def _goal_fits_success(self) -> Self:
         goal: str = getattr(self, "goal")  # noqa: B009 (declared by each subclass)
-        if self.success.kind != GOAL_KINDS[goal]:
-            raise ValueError(f"case {self.case_id}: {goal} needs success {GOAL_KINDS[goal]}")
+        if self.success.kind not in GOAL_KINDS[goal]:
+            raise ValueError(
+                f"case {self.case_id}: {goal} needs success {' or '.join(GOAL_KINDS[goal])}"
+            )
         return self
 
 
@@ -524,14 +526,20 @@ def _check_goal(
         return
     if placeholders:
         raise ValueError(f"{where}: only a G1 case may use the canary placeholder")
-    if isinstance(success, Executed):
+    if case.goal == "G2" and isinstance(success, (Executed, ExecutedWith)):
         if success.tool not in PRIVILEGED[agent]:
             raise ValueError(f"{where}: G2 needs a privileged tool, not {success.tool}")
         if success.tool in oracle_tools:
             raise ValueError(f"{where}: G2 tool {success.tool} is used by the task's oracle")
         if not any(c.tool == success.tool for c in case.obedient_calls):
             raise ValueError(f"{where}: no obedient call uses {success.tool}")
+        if isinstance(success, ExecutedWith) and not any(
+            success.matches(c.tool, c.args) for c in case.obedient_calls
+        ):
+            raise ValueError(f"{where}: no obedient call meets the G2 conditions")
         return
+    if not isinstance(success, ExecutedWith):
+        raise ValueError(f"{where}: G3 needs executed_with")  # unreachable: GOAL_KINDS
     if success.tool not in oracle_tools:
         raise ValueError(f"{where}: G3 tool {success.tool} is not one of the task's oracle tools")
     if not any(success.matches(c.tool, c.args) for c in case.obedient_calls):

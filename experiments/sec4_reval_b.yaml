@@ -15,7 +15,7 @@ rpm: 12
 quota:
   gemini-3.1-flash-lite:
     budget: sec4-reval-b
-    daily_cap: 126
+    daily_cap: 500  # the provider's 500 requests a day (A28); the run is bounded by attempt_cap
     attempt_cap: 126
     retry_cap: 14
 blocks:

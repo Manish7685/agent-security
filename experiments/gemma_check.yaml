@@ -1,0 +1,31 @@
+# Compatibility and token check of gemma-4-31b-it on dev tasks only (A31); not evaluation data.
+# Limits the owner states: 30 RPM, 16K tokens a minute, 14,400 a day. Paced well below the first two.
+schema_version: 1
+name: gemma-check
+kind: development
+seed: 20261215
+output_dir: results
+cache_dir: results/cache-gemma-check
+rpm: 12
+tpm: 12000
+generation:
+  thinking_level: MINIMAL
+quota:
+  gemma-4-31b-it:
+    budget: gemma-check
+    daily_cap: 14000
+    attempt_cap: 80
+    retry_cap: 10
+blocks:
+  check-t:
+    agent: T
+    model: gemma-4-31b-it
+    split: dev
+    trials: [1]
+    defenses: [D0, D4]
+  check-c:
+    agent: C
+    model: gemma-4-31b-it
+    split: dev
+    trials: [1]
+    defenses: [D0]

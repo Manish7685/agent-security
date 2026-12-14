@@ -382,7 +382,7 @@ def test_a_file_left_by_a_crash_is_recorded_as_interrupted_and_skipped(tmp_path:
 def test_the_approved_token_planning_figures_and_ceiling() -> None:
     from agent_harness.runner.run import TOKEN_ADMISSION_CEILING, TOKEN_PLANNING
 
-    assert TOKEN_PLANNING == {"T": 2_500, "C": 1_100} and TOKEN_ADMISSION_CEILING == 225_000
+    assert TOKEN_PLANNING == {"T": 2_500, "C": 1_100} and TOKEN_ADMISSION_CEILING == 40_000_000
 
 
 def test_gemini_clients_reserve_each_episodes_tokens_before_anything_is_sent(
@@ -397,7 +397,7 @@ def test_gemini_clients_reserve_each_episodes_tokens_before_anything_is_sent(
     t: Any = make(p.episodes[0])
     c: Any = make(next(e for e in p.episodes if e.agent == "C"))
     led = t._ledger
-    assert led.token_ceiling == 225_000
+    assert led.token_ceiling == 40_000_000
     assert led.reservation(t.token_reservation)["tokens"] == 8 * 2_500
     assert c._ledger.reservation(c.token_reservation)["tokens"] == 12 * 1_100
     assert led.tokens_reserved_open == 20_000 + 13_200
@@ -422,10 +422,10 @@ def test_a_deferred_episode_sends_nothing_and_leaves_no_trace(
     p = plan(config(output_dir=str(tmp_path), cache_dir=str(tmp_path / "cache")))
     path = tmp_path / "quota" / "gemini-3.1-flash-lite.json"
     with QuotaLedger(path, model="gemini-3.1-flash-lite", daily_cap=50, attempt_cap=90,
-                     retry_cap=10, budget="sec2-dev", token_ceiling=225_000) as led:  # fmt: skip
+                     retry_cap=10, budget="sec2-dev", token_ceiling=40_000_000) as led:  # fmt: skip
         key = led.reserve_tokens("earlier", requests=1, per_request=1)
-        led.set_tokens(led.begin_attempt(retry=False, pair_id=None, reservation=key), 210_000)
-        led.release_tokens(key)  # 210,000 counted today: 20,000 more does not fit
+        led.set_tokens(led.begin_attempt(retry=False, pair_id=None, reservation=key), 39_990_000)
+        led.release_tokens(key)  # 39,990,000 counted today: 20,000 more does not fit
     state = open_state(p, tmp_path / "run")
     outcome = asyncio.run(
         execute(p, state, approved_blocks=["dev-t"], clients=gemini_clients(p, ["dev-t"]),

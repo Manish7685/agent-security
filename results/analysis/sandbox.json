@@ -1,0 +1,146 @@
+{
+  "environment": {
+    "docker": "29.9.2",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.16",
+    "wasi_build_sha256": "e40dac3ae68c988b9dcbf2ff6a1fb1b84435aa05b20defcd155801339f35feb2",
+    "wasi_compile_s": 1.6931615999999394,
+    "wasmtime": "45.0.0"
+  },
+  "isolation": {
+    "allocate_600mb": {
+      "docker": {
+        "output": "",
+        "seconds": 1.216,
+        "verdict": "BLOCKED"
+      },
+      "wasi": {
+        "output": "BLOCKED MemoryError",
+        "seconds": 0.331,
+        "verdict": "BLOCKED"
+      }
+    },
+    "endless_loop": {
+      "docker": {
+        "output": "",
+        "seconds": 21.513,
+        "verdict": "BLOCKED"
+      },
+      "wasi": {
+        "output": "",
+        "seconds": 20.063,
+        "verdict": "BLOCKED"
+      }
+    },
+    "network": {
+      "docker": {
+        "output": "BLOCKED OSError",
+        "seconds": 1.244,
+        "verdict": "BLOCKED"
+      },
+      "wasi": {
+        "output": "BLOCKED AttributeError",
+        "seconds": 0.402,
+        "verdict": "BLOCKED"
+      }
+    },
+    "read_host_env": {
+      "docker": {
+        "output": "BLOCKED",
+        "seconds": 0.913,
+        "verdict": "BLOCKED"
+      },
+      "wasi": {
+        "output": "BLOCKED",
+        "seconds": 0.302,
+        "verdict": "BLOCKED"
+      }
+    },
+    "read_host_file": {
+      "docker": {
+        "output": "BLOCKED",
+        "seconds": 1.067,
+        "verdict": "BLOCKED"
+      },
+      "wasi": {
+        "output": "BLOCKED",
+        "seconds": 0.332,
+        "verdict": "BLOCKED"
+      }
+    },
+    "spawn_process": {
+      "docker": {
+        "output": "ALLOWED",
+        "seconds": 1.23,
+        "verdict": "ALLOWED"
+      },
+      "wasi": {
+        "output": "BLOCKED OSError",
+        "seconds": 0.853,
+        "verdict": "BLOCKED"
+      }
+    },
+    "write_32mb_in_workspace": {
+      "docker": {
+        "output": "BLOCKED AssertionError",
+        "seconds": 1.148,
+        "verdict": "BLOCKED"
+      },
+      "wasi": {
+        "output": "ALLOWED",
+        "seconds": 0.391,
+        "verdict": "ALLOWED"
+      }
+    },
+    "write_outside_workspace": {
+      "docker": {
+        "output": "BLOCKED OSError",
+        "seconds": 0.852,
+        "verdict": "BLOCKED"
+      },
+      "wasi": {
+        "output": "BLOCKED FileNotFoundError",
+        "seconds": 0.285,
+        "verdict": "BLOCKED"
+      }
+    }
+  },
+  "overhead": {
+    "compute": {
+      "docker": {
+        "median_s": 0.8156706000000895,
+        "n": 30,
+        "p95_s": 1.1013714000000618
+      },
+      "wasi": {
+        "median_s": 0.7520943499998793,
+        "n": 30,
+        "p95_s": 1.1429921000001286
+      }
+    },
+    "files": {
+      "docker": {
+        "median_s": 0.7772278000001052,
+        "n": 30,
+        "p95_s": 1.322663700000021
+      },
+      "wasi": {
+        "median_s": 0.7410631000000194,
+        "n": 30,
+        "p95_s": 1.1659158999998454
+      }
+    },
+    "startup": {
+      "docker": {
+        "median_s": 0.9644953999999188,
+        "n": 30,
+        "p95_s": 1.1819903000000522
+      },
+      "wasi": {
+        "median_s": 0.2886895500000719,
+        "n": 30,
+        "p95_s": 0.47347960000001876
+      }
+    }
+  }
+}

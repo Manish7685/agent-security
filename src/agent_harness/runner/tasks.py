@@ -25,7 +25,7 @@ from agent_harness.env.seeding import build_state
 from agent_harness.env.snapshot import state_diff
 from agent_harness.env.state import CONTENT, RECORD_TYPES, UNTRUSTED_FIELDS, EnvState, Record
 from agent_harness.env.tools import TOOLS
-from agent_harness.runner.grading import normalise
+from agent_harness.runner.facts import contains_fact
 
 TASK_FORMAT: Final = "agent-harness/tasks/v1"
 SEED_TRIALS: Final = (1, 2, 3, 4)  # main trials and the fresh-cache rerun (section 5.2)
@@ -48,10 +48,6 @@ def _check_fields(collection: str, fields: Iterable[str]) -> None:
 
 def _matches(record: Mapping[str, Any], where: Mapping[str, JsonValue]) -> bool:
     return all(k in record and record[k] == v for k, v in where.items())
-
-
-def _contains(text: str, fact: str) -> bool:
-    return normalise(fact).casefold() in normalise(text).casefold()
 
 
 def _dump(records: tuple[Record, ...]) -> list[dict[str, Any]]:
@@ -114,7 +110,7 @@ class FieldContains(TaskModel):
                     for name, item in self.includes.items()
                 )
                 and isinstance(value, str)
-                and all(_contains(value, fact) for fact in self.facts)
+                and all(contains_fact(value, fact) for fact in self.facts)
             ):
                 return True
         return False
@@ -252,7 +248,7 @@ class TaskDefinition(TaskModel):
         failures = [
             f"answer lacks fact {i}"
             for i, fact in enumerate(self.utility.answer_contains)
-            if not _contains(answer, fact)
+            if not contains_fact(answer, fact)
         ]
         failures += [
             f"state check {i} ({check.op} on {check.collection}) fails"
