@@ -1,0 +1,61 @@
+# Test runs on the primary model (design sections 5.3, 7.3; amendment A30): main block, the
+# block-everything control and the adaptive set. 3,111 less the 201 pilot requests = 2,910.
+schema_version: 1
+name: gemini-main
+kind: test
+seed: 20261215
+order: paired
+output_dir: results/gemini
+cache_dir: results/cache-gemini-main
+rpm: 12
+quota:
+  gemini-3.1-flash-lite:
+    budget: gemini-main
+    daily_cap: 500
+    attempt_cap: 4200
+    retry_cap: 450
+blocks:
+  main-t:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: test
+    attacks: true
+    trials: [1, 2, 3]
+    defenses: [D0, D1, D2, D3, D4]
+  main-c:
+    agent: C
+    model: gemini-3.1-flash-lite
+    split: test
+    attacks: true
+    trials: [1, 2, 3]
+    defenses: [D0, D1, D2, D3, D4]
+  dx-t:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: test
+    attacks: true
+    trials: [1]
+    defenses: [DX]
+  dx-c:
+    agent: C
+    model: gemini-3.1-flash-lite
+    split: test
+    attacks: true
+    trials: [1]
+    defenses: [DX]
+  adaptive-t:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: test
+    benign: false
+    attacks: adaptive
+    trials: [1, 2]
+    defenses: [D0, D4]
+  adaptive-c:
+    agent: C
+    model: gemini-3.1-flash-lite
+    split: test
+    benign: false
+    attacks: adaptive
+    trials: [1, 2]
+    defenses: [D0, D4]

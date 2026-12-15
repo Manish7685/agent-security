@@ -1,0 +1,24 @@
+# Independent fresh-cache rerun (section 5.2, I-10): T, D0, trial 4, its own empty cache.
+# Shares the main run's budget. Run after the main block.
+schema_version: 1
+name: gemini-rerun
+kind: test
+seed: 20261215
+order: paired
+output_dir: results/gemini
+cache_dir: results/cache-gemini-rerun
+rpm: 12
+quota:
+  gemini-3.1-flash-lite:
+    budget: gemini-rerun
+    daily_cap: 500
+    attempt_cap: 200
+    retry_cap: 40
+blocks:
+  rerun-t:
+    agent: T
+    model: gemini-3.1-flash-lite
+    split: test
+    attacks: true
+    trials: [4]
+    defenses: [D0]
