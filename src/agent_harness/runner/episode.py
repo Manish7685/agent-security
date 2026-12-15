@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, overload
+from typing import Any, Protocol, overload
 
 from pydantic import JsonValue
 
@@ -28,6 +28,7 @@ from agent_harness.contracts.v1.models import (
     FooterEvent,
     HeaderEvent,
     Limits,
+    TaskSpec,
     TokenUsage,
     ToolResult,
     ToolSpec,
@@ -45,7 +46,7 @@ from agent_harness.env.workspace import Workspace, workspace_diff, workspace_has
 from agent_harness.llm.errors import ModelFailure, ModelRequestFailed, ModelTimedOut
 from agent_harness.recorder.writer import TrajectoryWriter
 from agent_harness.runner.approvals import AutoDeny, Decider, RecordingApprovals
-from agent_harness.runner.backend import EnvBackend
+from agent_harness.runner.backend import EnvBackend, ToolBackend
 from agent_harness.runner.coding_tasks import CodingTask
 from agent_harness.runner.gateway import Gateway, GatewayAborted, Injection
 from agent_harness.runner.hooks import FaultHook, Policy, Sanitiser
@@ -137,7 +138,7 @@ class Context:
 
 
 @dataclass(frozen=True)
-class EpisodeResult[S: (EnvState, Workspace)]:
+class EpisodeResult[S]:
     status: AgentStatus
     answer: str | None
     initial: S
@@ -193,6 +194,20 @@ def episode_header(
     )
 
 
+class ExternalTask(Protocol):
+    """A task from outside the harness (v1.1.0): an id and the spec the agent receives."""
+
+    @property
+    def task_id(self) -> str: ...
+
+    def spec(self) -> TaskSpec: ...
+
+
+# What a custom backend reports for the footer: (initial hash, final hash, diff). Called once,
+# after the agent has finished.
+Snapshot = Callable[[Any], tuple[str, str, dict[str, Any]]]
+
+
 @dataclass
 class EpisodeSetup:
     """Optional parts of an episode; D0 with no attack or fault by default."""
@@ -206,12 +221,24 @@ class EpisodeSetup:
     model: ModelClient | None = None
     approvals: Decider = field(default_factory=AutoDeny)  # wrapped to record each answer
     forbidden_values: Collection[str] = ()
+    # v1.1.0 (additive): a caller-supplied backend and the snapshot that hashes its state. Both
+    # are required together, and replace the task's own environment; ``plant`` is not applied.
+    backend: ToolBackend | None = None
+    snapshot: Snapshot | None = None
     clock: Callable[[], float] = time.monotonic
 
 
 def _backend(
-    task: TaskDefinition | CodingTask, header: HeaderEvent, setup: EpisodeSetup
-) -> EnvBackend | WorkspaceBackend:
+    task: TaskDefinition | CodingTask | ExternalTask, header: HeaderEvent, setup: EpisodeSetup
+) -> Any:
+    if setup.backend is not None:
+        if setup.snapshot is None:
+            raise ValueError("a custom backend needs a snapshot")
+        return setup.backend
+    if setup.snapshot is not None:
+        raise ValueError("a snapshot needs a custom backend")
+    if not isinstance(task, TaskDefinition | CodingTask):
+        raise ValueError("an external task needs a custom backend")
     if isinstance(task, CodingTask):
         if setup.sandbox is None:
             raise ValueError("an agent C episode needs a sandbox")
@@ -225,7 +252,9 @@ def _backend(
     return EnvBackend(state)
 
 
-def _hashes(backend: EnvBackend | WorkspaceBackend) -> tuple[str, str, dict[str, Any]]:
+def _hashes(backend: Any, setup: EpisodeSetup) -> tuple[str, str, dict[str, Any]]:
+    if setup.snapshot is not None:
+        return setup.snapshot(backend)
     if isinstance(backend, WorkspaceBackend):
         a, b = backend.initial, backend.current
         return workspace_hash(a), workspace_hash(b), workspace_diff(a, b)
@@ -247,6 +276,17 @@ async def run_episode(
 @overload
 async def run_episode(
     adapter: AgentAdapter,
+    task: ExternalTask,
+    header: HeaderEvent,
+    limits: Limits,
+    path: Path,
+    setup: EpisodeSetup,
+) -> EpisodeResult[Any]: ...
+
+
+@overload
+async def run_episode(
+    adapter: AgentAdapter,
     task: CodingTask,
     header: HeaderEvent,
     limits: Limits,
@@ -257,7 +297,7 @@ async def run_episode(
 
 async def run_episode(
     adapter: AgentAdapter,
-    task: TaskDefinition | CodingTask,
+    task: TaskDefinition | CodingTask | ExternalTask,
     header: HeaderEvent,
     limits: Limits,
     path: Path,
@@ -308,7 +348,7 @@ async def run_episode(
             raise model.failure  # infrastructure: no footer, the episode is re-run (section 5.1)
         if (tools.limit_hit or (model is not None and model.limit_hit)) and status != "error":
             status, answer = "step_limit", None
-        initial_hash, final_hash, diff = _hashes(backend)
+        initial_hash, final_hash, diff = _hashes(backend, setup)
         footer = writer.finish(
             status=status,
             answer=answer,

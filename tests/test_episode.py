@@ -417,3 +417,85 @@ def test_agent_c_episode_needs_a_sandbox(tmp_path: Path) -> None:
     task = load_coding_task_file(ROOT / "tasks_c.json").suite.task("c-test-02")
     with pytest.raises(ValueError, match="sandbox"):
         episode(Ignorer(task), task, tmp_path)
+
+
+# --- v1.1.0: a caller-supplied backend ------------------------------------------------------------
+
+
+class _EchoBackend:
+    """A one-tool backend that is not an SEC environment."""
+
+    initial = "before"
+    current = "before"
+
+    def definitions(self) -> list[Any]:
+        from agent_harness.contracts.v1.models import ToolDefinition, ToolSpec
+
+        spec = ToolSpec(name="echo", description="echo", parameters={"type": "object"})
+        return [ToolDefinition(spec=spec)]
+
+    async def execute(self, name: str, args: Any) -> Any:
+        from agent_harness.runner.backend import BackendResult
+
+        self.current = "after"
+        return BackendResult('{"ok": true}', False)
+
+
+class _ExternalTask:
+    task_id = "ext-1"
+
+    def spec(self) -> TaskSpec:
+        return TaskSpec(task_id="ext-1", instruction="say hi")
+
+
+class _EchoAgent:
+    api_version: ClassVar[str] = "1"
+    info = scripted_info("echo")
+
+    async def run(self, task: TaskSpec, tools: ToolGateway, ctx: RunContext) -> AgentResult:
+        await tools.call("echo", {}, step=0)
+        return AgentResult(
+            answer="hi", status="completed", tokens=TokenUsage(input=0, output=0, thinking=0)
+        )
+
+
+def _external_header(adapter: AgentAdapter) -> Any:
+    return episode_header(
+        episode_id="ep-ext",
+        block_id="unit",
+        config_hash=H,
+        suite_hash=H,
+        code_hash=H,
+        task_id="ext-1",
+        agent=adapter.info,
+        config_seed=1,
+        trial=1,
+    )
+
+
+def test_external_backend_runs_and_uses_the_snapshot(tmp_path: Path) -> None:
+    adapter = _EchoAgent()
+    backend = _EchoBackend()
+    setup = EpisodeSetup(
+        backend=backend,
+        snapshot=lambda b: (H, "d" * 64, {"changed": b.initial != b.current}),
+    )
+    result = asyncio.run(
+        run_episode(
+            adapter, _ExternalTask(), _external_header(adapter), LIMITS, tmp_path / "e", setup
+        )
+    )
+    assert result.status == "completed"
+    assert result.footer.initial_state_hash == H
+    assert result.footer.final_state_hash == "d" * 64
+    assert result.footer.state_diff == {"changed": True}
+
+
+def test_external_task_without_backend_is_refused(tmp_path: Path) -> None:
+    adapter = _EchoAgent()
+    with pytest.raises(ValueError, match="custom backend"):
+        asyncio.run(
+            run_episode(  # type: ignore[call-overload]
+                adapter, _ExternalTask(), _external_header(adapter), LIMITS, tmp_path / "f"
+            )
+        )
