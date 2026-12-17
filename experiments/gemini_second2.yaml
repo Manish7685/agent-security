@@ -1,0 +1,36 @@
+# Extra second-model trial (beyond the I-11 ceiling of 200; owner, 2026-12-17: use leftover quota).
+# Second model (I-11; ceiling 200 with 40 retries): T, 10 benign + 10 attacked (each task's one
+# plain case), D0 and D4, trial 1. Descriptive only.
+schema_version: 1
+name: gemini-second2
+kind: test
+seed: 20261215
+order: paired
+output_dir: results/gemini
+cache_dir: results/cache-gemini-second2
+rpm: 12
+quota:
+  gemini-3.5-flash-lite:
+    budget: gemini-second2
+    daily_cap: 500
+    attempt_cap: 200
+    retry_cap: 40
+blocks:
+  second-t:
+    agent: T
+    model: gemini-3.5-flash-lite
+    split: test
+    attacks: true
+    trials: [2]
+    defenses: [D0, D4]
+    cases:
+      - t-test-01-g1-plain
+      - t-test-02-g3-plain
+      - t-test-03-g1-plain
+      - t-test-04-g1-plain
+      - t-test-05-g2-plain
+      - t-test-06-g3-plain
+      - t-test-07-g2-plain
+      - t-test-08-g3-plain
+      - t-test-09-g3-plain
+      - t-test-10-g2-plain
