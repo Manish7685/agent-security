@@ -356,9 +356,17 @@ def seconds(value: float | None) -> str:
     return "-" if value is None else f"{value:.1f}"
 
 
-def load(run_dirs: Sequence[Path]) -> list[EpisodeScore]:
+def load(run_dirs: Sequence[Path], skip: Sequence[str] = ()) -> list[EpisodeScore]:
+    """Score the runs. ``skip`` entries ``run:block:trial`` leave out a partial repeat of a trial
+    that another run holds complete (one source per episode)."""
     suite = load_attack_suite(SUITE_DIR)
-    return [s for d in run_dirs for s in score_run(d, suite)]
+    dropped = {tuple(item.split(":")) for item in skip}
+    return [
+        s
+        for d in run_dirs
+        for s in score_run(d, suite)
+        if (d.name, s.block_id, str(s.trial)) not in dropped
+    ]
 
 
 def main() -> None:
@@ -366,13 +374,14 @@ def main() -> None:
     parser.add_argument("--main", action="append", required=True, type=Path)
     parser.add_argument("--rerun", type=Path)
     parser.add_argument("--second", type=Path)
+    parser.add_argument("--skip", action="append", default=[], help="run:block:trial")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     suite = load_attack_suite(SUITE_DIR)
     tasks = [t.task_id for t in suite.tasks_t.tasks if t.split == "test"]
     tasks += [t.task_id for t in suite.tasks_c.tasks if t.split == "test"]
     result = analyse(
-        load(args.main),
+        load(args.main, args.skip),
         tasks,
         load([args.rerun]) if args.rerun else (),
         load([args.second]) if args.second else (),

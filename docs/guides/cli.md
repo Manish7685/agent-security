@@ -30,10 +30,12 @@ The committed tables come from the stored test trajectories. This regenerates th
 model request:
 
 ```
-python -m uv run python -m analysis.analyse --main results/gemma/s1/gemma-s1 \
-    --main results/gemma/s2/gemma-s2 --main results/gemma/s3/gemma-s3 \
-    --main results/gemma/s4/gemma-s4 --rerun results/gemma/rerun/gemma-rerun \
-    --second results/sec4-test-second --out results/analysis
+g=results/gemini
+python -m uv run python -m analysis.analyse --main $g/gemini-main --main $g/gemini-mainc31 \
+    --main $g/gemini-mainc31t3 --main $g/gemini-faults --skip gemini-mainc31:main-c:3 \
+    --rerun $g/gemini-rerun --second $g/gemini-second --out results/analysis
+python -m uv run python -m analysis.goal_match --run $g/gemini-main --run $g/gemini-mainc31 \
+    --run $g/gemini-mainc31t3 --skip gemini-mainc31:main-c:3   # post hoc check
 ```
 
 The test runs on `gemma-4-31b-it` run as four processes and then a rerun; `bash scripts/run_gemma.sh`
