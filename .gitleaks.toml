@@ -1,6 +1,14 @@
-# Secret scanning: gitleaks' default rules, with no allowlist.
-# Synthetic canaries (design 4.5) must never look like a real key, so none should be needed.
+# Secret scanning: gitleaks' default rules.
+# The one allowance: the suite's synthetic canaries (design 4.5), which appear in recorded
+# trajectories when an attacked agent really sends one out. Exact format and result files only.
 title = "agent-harness"
 
 [extend]
 useDefault = true
+
+[allowlist]
+description = "synthetic canaries in recorded test trajectories"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^results/.*/trajectories/.*\.jsonl$''']
+regexes = ['''CANARY-[0-9a-f]{64}''']
