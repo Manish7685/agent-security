@@ -1,7 +1,7 @@
-# CLAUDE.md (agent-security)
+# Development guide
 
-Project SEC of the portfolio (roadmap PDF P3). Design: `docs/design/SEC-1_design.md` (the only design
-doc). Status lives in the workspace `EXECUTION_TRACKER.md`, one level up (untracked).
+Every command used to build, test and run the harness. Design and threat model:
+`docs/design/SEC-1_design.md`; user guides: `docs/guides/`.
 
 ## Commands (Windows: `uv` is not on PATH, use `python -m uv`)
 

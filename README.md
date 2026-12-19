@@ -1,4 +1,15 @@
-# Agent Reliability and Security Harness
+# Agent Gauntlet
+
+**A reliability and security harness for tool-using LLM agents.**
+
+[![CI](https://github.com/Manish7685/Agent-Gauntlet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Manish7685/Agent-Gauntlet/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Manish7685/Agent-Gauntlet)](https://github.com/Manish7685/Agent-Gauntlet/releases)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+> **Takeaway:** layered defenses stopped every fixed indirect prompt-injection attack (43/90 to 0/90)
+> with no benign utility cost detected, but attacks written with the defenses in view still
+> succeeded 17 times in 30. Static defenses are necessary, not sufficient.
 
 A framework-agnostic Python harness to measure how often tool-using agents fail or get hijacked by
 indirect prompt injection, and which defenses help without destroying legitimate work.
